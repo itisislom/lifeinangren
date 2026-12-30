@@ -132,12 +132,7 @@ export function paintZigzag(p: CellPainter): void {
 }
 
 export function paintShopfront(p: CellPainter): void {
-  p.rect(0, 0, CELL, CELL, p.shade("#2d3a3a", "#1a2122"), GLASS);
-  for (const [x, w] of [[18, 60], [98, 70], [186, 50]] as const) p.veil(x, 40, w, 130, "#8fa3a0", 0.18);
-  for (let i = 0; i < 26; i++) {
-    const x = randomFrom(733, i * 3) * CELL;
-    p.veil(x, 176 + randomFrom(733, i * 3 + 1) * 30, 7, 60, i % 3 ? "#5f9a63" : "#a9c9a6", 0.55);
-  }
+  p.glass(0, 0, CELL, CELL);
   p.rect(0, 238, CELL, 18, "#d8d8d2", GLOSS);
   p.rect(0, 0, 6, CELL, "#d8d8d2", GLOSS);
   p.rect(CELL - 6, 0, 6, CELL, "#d8d8d2", GLOSS);
@@ -146,7 +141,7 @@ export function paintShopfront(p: CellPainter): void {
 export function paintBlueShopDoor(p: CellPainter): void {
   p.rect(0, 0, CELL, CELL, "#e9eeee", GLOSS);
   p.rect(12, 10, 232, 246, "#d8dfe0", GLOSS);
-  p.rect(26, 24, 204, 130, p.shade("#2f3a3f", "#1a2124"), GLASS);
+  p.glass(26, 24, 204, 130);
   p.rect(124, 24, 8, 232, "#e9eeee", GLOSS);
   for (const x of [26, 138]) p.rect(x, 168, 92, 76, "#c3d4da", GLOSS);
   p.rect(56, 60, 52, 36, WHITE, MATTE);

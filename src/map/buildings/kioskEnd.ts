@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { onFloor, ROOMS } from "../rooms/roomKinds";
 import { addBeam } from "../shapes";
 import type { Facade } from "./Facade";
 import { type FacadeContext, PLINTH_TOP, pickCell } from "./facadeLayouts";
@@ -61,13 +62,14 @@ export function layoutKioskEnd(context: FacadeContext, facade: Facade, salt: num
   for (let floor = 1; floor < floors; floor++) {
     const sill = PLINTH_TOP + floor * storey + 0.75;
     addWindow(batches, facade, middle + 2, sill, 1.4, 1.45, pickCell(WINDOW_CELLS, seed, salt + floor), style.trim);
-    addCell(batches, facade, middle - 2.3, middle - 1.7, sill + 0.5, sill + 0.95, SLOT_CELL, 0.03);
+    addCell(batches, facade, middle - 2.3, middle - 1.7, sill + 0.5, sill + 0.95, SLOT_CELL, 0.03, ROOMS.bathroom);
   }
   const [u0, u1] = FRONT;
   const door = u0 + 2.1;
+  const front = facade.shifted(0.12);
   facade.box(batches.paint, u0, u1, block.bottomY - facade.baseY - 0.1, CANOPY.high - 0.02, 0, 0.12, LIGHT_BLUE);
-  addCell(batches, facade, door - 0.7, door + 0.7, PORCH.top, PORCH.top + 2.2, BLUE_SHOP_DOOR_CELL, 0.15);
-  addWindow(batches, facade.shifted(0.12), door + 2.7, 1.15, 2.1, 1.45, SHOPFRONT_CELL, WHITE);
+  addCell(batches, front, door - 0.7, door + 0.7, PORCH.top, PORCH.top + 2.2, BLUE_SHOP_DOOR_CELL, 0.03, onFloor(ROOMS.shop, 0), FRONT);
+  addWindow(batches, front, door + 2.7, 1.15, 2.1, 1.45, SHOPFRONT_CELL, WHITE, onFloor(ROOMS.shop, 1.15 - PORCH.top), FRONT);
   addSlateCanopy(context, facade);
   addPorch(context, facade, door);
 }

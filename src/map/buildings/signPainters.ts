@@ -2,7 +2,6 @@ import { randomFrom } from "./buildingStyles";
 import { CELL, type CellPainter } from "./cellPainters";
 
 const MATTE = 215;
-const GLASS = 26;
 
 export function paintOrnament(p: CellPainter): void {
   p.rect(0, 0, CELL, CELL, "#e2e1d8", MATTE);
@@ -18,16 +17,16 @@ export function paintOrnament(p: CellPainter): void {
 
 export function paintShopDoor(p: CellPainter): void {
   p.rect(0, 0, CELL, CELL, "#8d8b84", 150);
-  p.rect(8, 8, 240, 44, "#1d2326", GLASS);
-  p.rect(8, 60, 70, 196, p.shade("#262d30", "#14181a"), GLASS);
+  p.glass(8, 8, 240, 44);
+  p.glass(8, 60, 70, 196);
   p.rect(84, 60, 78, 196, "#d9d8d2", 140);
-  p.rect(92, 68, 62, 180, p.shade("#2f383b", "#171c1f"), GLASS);
-  p.rect(168, 60, 80, 196, p.shade("#262d30", "#14181a"), GLASS);
+  p.glass(92, 68, 62, 180);
+  p.glass(168, 60, 80, 196);
   p.rect(104, 120, 36, 34, "#e8e6de", MATTE);
-  for (let x = 14; x < CELL; x += 13) if (x < 82 || x > 164) p.veil(x, 8, 4, 248, "#5b4a40", 0.95);
+  for (let x = 14; x < CELL; x += 13) if (x < 82 || x > 164) p.rect(x, 8, 4, 248, "#5b4a40", 150);
   for (const y of [30, 110, 180]) {
-    p.veil(8, y, 72, 4, "#5b4a40", 0.95);
-    p.veil(166, y, 82, 4, "#5b4a40", 0.95);
+    p.rect(8, y, 72, 4, "#5b4a40", 150);
+    p.rect(166, y, 82, 4, "#5b4a40", 150);
   }
 }
 

@@ -17,7 +17,8 @@ export interface MapMaterials {
   readonly paint: THREE.Material;
   readonly grille: THREE.Material;
   readonly plants: THREE.Material;
-  readonly bark: THREE.MeshStandardMaterial;
+  readonly bark: THREE.Texture;
+  readonly createBark: () => THREE.MeshStandardMaterial;
 }
 
 type Rgb = readonly [red: number, green: number, blue: number];
@@ -126,13 +127,15 @@ function createGrilleMaterial(): THREE.Material {
 }
 
 export async function loadMaterials(bareFields: readonly BareField[]): Promise<MapMaterials> {
-  const [asphalt, soil, grassMap, plasterSet, concreteSet, barkSet] = await Promise.all([
+  const [asphalt, soil, grassMap, plasterSet, concreteSet, barkSet, pictures, depths] = await Promise.all([
     loadSet("asphalt_02", 3),
     loadSet("brown_mud_dry", 2.2),
     loadTexture("sparse_grass/diff.jpg", 1, true),
     loadSet("painted_plaster_wall", 2.5),
     loadSet("concrete_layers_02", 3),
     loadSet("bark_brown_02", 1.4),
+    loadTexture("rooms.webp", 1, true),
+    loadTexture("rooms_depth.webp", 1, false),
   ]);
 
   const terrain = ground({ map: soil.map, normalMap: soil.normalMap }, tintTo([0.255, 0.196, 0.13], SOIL_AVERAGE), 0);
@@ -202,10 +205,11 @@ export async function loadMaterials(bareFields: readonly BareField[]): Promise<M
     plaster,
     concrete,
     metal,
-    windows: createWindowMaterial(),
+    windows: createWindowMaterial({ pictures, depths }),
     paint,
     grille: createGrilleMaterial(),
     plants: createSwayingMaterial(),
-    bark: createBarkMaterial(barkSet),
+    bark: barkSet.map,
+    createBark: () => createBarkMaterial(barkSet),
   };
 }

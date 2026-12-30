@@ -22,6 +22,12 @@ export class CellPainter {
     this.rough.fillRect(this.left + x, this.top + y, w, h);
   }
 
+  glass(x: number, y: number, w: number, h: number): void {
+    this.rect(x, y, w, h, this.shade("#2b3338", "#12161a"), GLASS_ROUGHNESS);
+    this.rough.fillStyle = `rgb(255,${GLASS_ROUGHNESS},0)`;
+    this.rough.fillRect(this.left + x, this.top + y, w, h);
+  }
+
   veil(x: number, y: number, w: number, h: number, fill: string, opacity: number): void {
     this.color.globalAlpha = opacity;
     this.color.fillStyle = fill;
@@ -77,35 +83,28 @@ export class CellPainter {
   }
 }
 
-export function paintGlazing(p: CellPainter, sashes: number, frame: string, curtain: string | null, seed: number): void {
+export function paintGlazing(p: CellPainter, sashes: number, frame: string): void {
   const border = 12;
   const post = 9;
   p.rect(0, 0, CELL, CELL, frame, FRAME_ROUGHNESS);
   const width = (CELL - border * 2 - post * (sashes - 1)) / sashes;
   for (let i = 0; i < sashes; i++) {
     const x = border + i * (width + post);
-    p.rect(x, border, width, CELL - border * 2, p.shade("#2b3338", "#12161a"), GLASS_ROUGHNESS);
-    const cover = curtain ? 0.25 + randomFrom(seed, i) * 0.75 : 0;
-    if (curtain && cover > 0.4) {
-      for (let fold = 0; fold < width * cover; fold += 9) {
-        const tone = 0.55 + 0.45 * randomFrom(seed, i * 50 + fold);
-        p.veil(x + fold, border, 9, CELL - border * 2, curtain, 0.35 + 0.35 * tone);
-      }
-    }
+    p.glass(x, border, width, CELL - border * 2);
     if (i === 0) p.rect(x, border + 62, width, 7, frame, FRAME_ROUGHNESS);
   }
 }
 
 export function paintSlot(p: CellPainter): void {
   p.rect(0, 0, CELL, CELL, "#8f8a80", FRAME_ROUGHNESS);
-  p.rect(20, 24, 216, 208, "#15181a", GLASS_ROUGHNESS);
+  p.glass(20, 24, 216, 208);
 }
 
 export function paintDoor(p: CellPainter, base: string, shade: string): void {
   p.rect(0, 0, CELL, CELL, "#4a3b33", FRAME_ROUGHNESS);
   p.rect(14, 12, 142, 244, p.shade(base, shade), 130);
   p.rect(164, 12, 80, 244, p.shade(base, shade), 130);
-  p.rect(36, 40, 96, 60, "#1b2023", GLASS_ROUGHNESS);
+  p.glass(36, 40, 96, 60);
   p.rect(138, 130, 8, 34, "#b9b6ad", 90);
 }
 

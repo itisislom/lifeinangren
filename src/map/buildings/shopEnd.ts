@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { onFloor, ROOMS } from "../rooms/roomKinds";
 import { addBeam } from "../shapes";
 import type { Facade } from "./Facade";
 import { type FacadeContext, PLINTH_TOP, pickCell } from "./facadeLayouts";
@@ -138,5 +139,5 @@ export function layoutShopEnd(context: FacadeContext, facade: Facade, salt: numb
   addCanopy(context, facade, PILASTER[1] - 0.25, end + 0.25);
   const porchStart = end - PORCH_START;
   addPorch(context, facade, porchStart, end);
-  addCell(batches, facade, porchStart + 0.45, porchStart + 2.35, PORCH_TOP, PORCH_TOP + 2.3, SHOP_DOOR_CELL, BAY_OUT + 0.02);
+  addCell(batches, facade, porchStart + 0.45, porchStart + 2.35, PORCH_TOP, PORCH_TOP + 2.3, SHOP_DOOR_CELL, BAY_OUT + 0.02, onFloor(ROOMS.shop, 0), [porchStart - 1, end]);
 }

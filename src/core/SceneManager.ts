@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { Bounds } from "../types";
 import { ContactShading } from "./ContactShading";
 import { Environment } from "./Environment";
 import { installPhotoTone } from "./photoTone";
@@ -6,6 +7,7 @@ import type { SkyTextures } from "./skyTextures";
 
 const CAMERA_FOV = 65;
 const CAMERA_NEAR = 0.2;
+const CABIN_NEAR = 0.08;
 const CAMERA_FAR = 2500;
 const MAX_PIXEL_RATIO = 2;
 const EXPOSURE = 0.72;
@@ -29,8 +31,23 @@ export class SceneManager {
     this.resize();
   }
 
-  render(shadowFocus: THREE.Vector3 = this.camera.position): void {
-    this.environment.follow(shadowFocus);
+  coverMapWithShadow(bounds: Bounds): void {
+    this.environment.coverMap(bounds);
+  }
+
+  addMovingShadow(meshes: readonly THREE.Mesh[]): void {
+    this.environment.addMovingShadow(meshes);
+  }
+
+  setCabinView(isInCabin: boolean): void {
+    const near = isInCabin ? CABIN_NEAR : CAMERA_NEAR;
+    if (this.camera.near === near) return;
+    this.camera.near = near;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(shadowFocus: THREE.Vector3 = this.camera.position, hasMotion = false): void {
+    this.environment.follow(shadowFocus, hasMotion);
     this.shading.render(this.scene, this.camera);
   }
 

@@ -1,5 +1,6 @@
 import type { Bounds, HeightGrid } from "../types";
 import { loadJson } from "./loadJson";
+import type { Terrace } from "./terraces";
 
 const ELEVATION_PATH = "data/elevation.json";
 
@@ -28,6 +29,7 @@ function clamp(value: number, min: number, max: number): number {
 
 export class HeightField {
   readonly bounds: Bounds;
+  readonly terraces: Terrace[] = [];
 
   constructor(readonly grid: HeightGrid) {
     const { originX, originZ, cellSize, cols, rows } = grid;
@@ -40,6 +42,12 @@ export class HeightField {
   }
 
   readonly getElevationAt = (x: number, z: number): number => {
+    let height = this.getTerrainAt(x, z);
+    for (const terrace of this.terraces) height = Math.max(height, terrace.heightAt(x, z));
+    return height;
+  };
+
+  readonly getTerrainAt = (x: number, z: number): number => {
     const { originX, originZ, cellSize, cols, rows, heights } = this.grid;
     const u = clamp((x - originX) / cellSize, 0, cols - 1);
     const v = clamp((z - originZ) / cellSize, 0, rows - 1);

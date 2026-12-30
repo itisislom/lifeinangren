@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { ScenePoint } from "../../types";
 import type { Entrance } from "../entranceLanes";
 import type { SiteBatches } from "../ChunkedBatches";
 import type { CollisionWorld } from "../CollisionWorld";
@@ -17,6 +18,7 @@ export interface FacadeContext {
   readonly getElevationAt: ElevationFn;
   readonly onEntrance?: (entrance: Entrance) => void;
   readonly solids: CollisionWorld;
+  readonly roadGap: (point: ScenePoint) => number;
 }
 
 export const PLINTH_TOP = 0.65;
@@ -70,12 +72,13 @@ function addCross(batches: SiteBatches, facade: Facade, u: number, y: number, co
   facade.box(batches.plaster, u - 1.35, u + 1.35, y - 0.1, y + 0.1, 0, 0.04, color);
 }
 
-function addWindowGrid(context: FacadeContext, facade: Facade, from: number, to: number, salt: number): void {
-  const { batches, spec } = context;
+function addWindowGrid(context: FacadeContext, facade: Facade, from: number, to: number, salt: number, hasDoor = false): void {
+  const { batches, spec, block } = context;
   const floors = Math.round(spec.height / 3);
   const storey = (spec.height - PLINTH_TOP) / floors;
   const columns = Math.max(1, Math.round((to - from) / 3.6));
   const step = (to - from) / columns;
+  const doorColumn = hasDoor ? Math.floor(columns / 2) : -1;
   const isWarm = spec.style.accent !== "none";
   const seam = isWarm ? LIGHT_SEAM : SEAM;
   for (let floor = 0; floor < floors; floor++) {
@@ -83,8 +86,13 @@ function addWindowGrid(context: FacadeContext, facade: Facade, from: number, to:
     facade.panel(batches.concrete, from, to, base - 0.03, base + 0.03, 0.025, seam);
     for (let column = 0; column < columns; column++) {
       const u = from + (column + 0.5) * step;
-      const cell = pickCell(WINDOW_CELLS, spec.seed, salt + floor * 20 + column);
-      addWindow(batches, facade, u, base + 0.8, column === 1 ? 1.9 : 1.5, 1.45, cell, LOGGIA_WALL);
+      if (floor === 0 && column === doorColumn) {
+        addEntrance(batches, facade, u, block.bottomY - facade.baseY, DOOR_CELLS.brown, context);
+        context.onEntrance?.(facade.doorway(u));
+      } else {
+        const cell = pickCell(WINDOW_CELLS, spec.seed, salt + floor * 20 + column);
+        addWindow(batches, facade, u, base + 0.8, column === 1 ? 1.9 : 1.5, 1.45, cell, LOGGIA_WALL);
+      }
       if (isWarm && column > 0) facade.panel(batches.concrete, from + column * step - 0.03, from + column * step + 0.03, base, base + storey, 0.03, seam);
       if (!isWarm && column > 0 && floor > 0) addCross(batches, facade, from + column * step, base, spec.style.trim);
     }
@@ -113,18 +121,14 @@ function addLoggias(context: FacadeContext, facade: Facade, from: number, to: nu
 }
 
 export function layoutTower(context: FacadeContext, facade: Facade, hasEntrance: boolean, salt: number): void {
-  const { batches, spec, block } = context;
+  const { batches, spec } = context;
   const { length } = facade;
   if (length < 20) {
     addWindowGrid(context, facade, 0.6, length - 0.6, salt);
   } else {
-    addWindowGrid(context, facade, 0.5, length * 0.32, salt);
+    addWindowGrid(context, facade, 0.5, length * 0.32, salt, hasEntrance);
     addLoggias(context, facade, length * 0.34, length * 0.66, salt + 300);
-    addWindowGrid(context, facade, length * 0.68, length - 0.5, salt + 600);
-    if (hasEntrance) {
-      addEntrance(batches, facade, length * 0.32, block.bottomY - facade.baseY, DOOR_CELLS.brown, context);
-      context.onEntrance?.(facade.doorway(length * 0.32));
-    }
+    addWindowGrid(context, facade, length * 0.68, length - 0.5, salt + 600, hasEntrance);
   }
   facade.box(batches.plaster, 0, length, spec.height + 0.1, spec.height + 0.75, 0, 0.12, spec.style.trim);
   for (let u = 0.8; u + 0.4 < length; u += 0.85) {

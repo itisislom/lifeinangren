@@ -1,23 +1,32 @@
-import type { BuildingData, RoadData, ScenePoint } from "../types";
+import type { Bounds, BuildingData, RoadData, ScenePoint } from "../types";
 import { CollisionWorld } from "./CollisionWorld";
 import { isInsideRing } from "./ringGeometry";
 import { distanceToLine } from "./roadGeometry";
 
 const LANDING_REACH = 60;
 
-interface Shape {
+interface Shape extends Bounds {
   readonly ring: readonly ScenePoint[];
   readonly closed: readonly ScenePoint[];
-  readonly minX: number;
-  readonly maxX: number;
-  readonly minZ: number;
-  readonly maxZ: number;
+}
+
+function toShape(ring: readonly ScenePoint[]): Shape {
+  const xs = ring.map((p) => p.x);
+  const zs = ring.map((p) => p.z);
+  return {
+    ring,
+    closed: [...ring, ring[0]!],
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minZ: Math.min(...zs),
+    maxZ: Math.max(...zs),
+  };
 }
 
 export class SiteIndex {
   readonly solids = new CollisionWorld();
   private readonly shapes: Shape[] = [];
-  private readonly paved: Array<readonly ScenePoint[]> = [];
+  private readonly paved: Shape[] = [];
   private readonly spots: Array<ScenePoint & { readonly radius: number }> = [];
   private readonly lanes: RoadData[];
 
@@ -36,16 +45,7 @@ export class SiteIndex {
   }
 
   addShape(ring: readonly ScenePoint[]): void {
-    const xs = ring.map((p) => p.x);
-    const zs = ring.map((p) => p.z);
-    this.shapes.push({
-      ring,
-      closed: [...ring, ring[0]!],
-      minX: Math.min(...xs),
-      maxX: Math.max(...xs),
-      minZ: Math.min(...zs),
-      maxZ: Math.max(...zs),
-    });
+    this.shapes.push(toShape(ring));
   }
 
   get paths(): readonly RoadData[] {
@@ -57,7 +57,7 @@ export class SiteIndex {
   }
 
   addPaved(ring: readonly ScenePoint[]): void {
-    this.paved.push(ring);
+    this.paved.push(toShape(ring));
   }
 
   addSpot({ x, z }: ScenePoint, radius: number): void {
@@ -65,7 +65,10 @@ export class SiteIndex {
   }
 
   isPaved(point: ScenePoint): boolean {
-    return this.paved.some((ring) => isInsideRing(point, ring));
+    const { x, z } = point;
+    return this.paved.some(
+      ({ ring, minX, maxX, minZ, maxZ }) => x >= minX && x <= maxX && z >= minZ && z <= maxZ && isInsideRing(point, ring),
+    );
   }
 
   isClearOfShapes(point: ScenePoint, margin: number): boolean {

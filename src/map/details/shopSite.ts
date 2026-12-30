@@ -1,8 +1,10 @@
-import type { ScenePoint } from "../../types";
+import type { RoadData, ScenePoint } from "../../types";
 import { Facade } from "../buildings/Facade";
 import type { ChunkedBatches, SiteBatches } from "../ChunkedBatches";
 import type { SiteIndex } from "../SiteIndex";
 import type { ShopSpot } from "./layout";
+import { Terrace } from "../terraces";
+import { squareToRoad } from "./squareToRoad";
 
 export type ElevationFn = (x: number, z: number) => number;
 
@@ -18,15 +20,33 @@ export interface ShopSite {
 
 const FLOOR_LIFT = 0.18;
 const FRONT_REACH = 4;
+const STEP_SIDES = 0.6;
+const STEP_ROOM = 2;
+
+function shopPlan({ at, angle: drawn }: ShopSpot, roads: readonly RoadData[]): (u: number, v: number) => ScenePoint {
+  const angle = squareToRoad(at, drawn, roads);
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return (u, v) => ({ x: at.x + c * u - s * v, z: at.z + s * u + c * v });
+}
+
+export function shopTerrace(spot: ShopSpot, roads: readonly RoadData[], getElevationAt: ElevationFn): Terrace {
+  const [length, depth] = spot.size;
+  const corner = shopPlan(spot, roads);
+  const half = length / 2 + STEP_SIDES;
+  const front = depth / 2 + STEP_ROOM;
+  const ring = [corner(-half, front), corner(half, front), corner(half, -depth / 2), corner(-half, -depth / 2)];
+  return new Terrace(ring, Math.max(...ring.map(({ x, z }) => getElevationAt(x, z))));
+}
 
 export function openShop(
   chunks: ChunkedBatches,
-  { at, size: [length, depth], angle }: ShopSpot,
+  spot: ShopSpot,
   site: SiteIndex,
   getElevationAt: ElevationFn,
+  lift = FLOOR_LIFT,
 ): ShopSite {
-  const [c, s] = [Math.cos(angle), Math.sin(angle)];
-  const corner = (u: number, v: number): ScenePoint => ({ x: at.x + c * u - s * v, z: at.z + s * u + c * v });
+  const { at, size: [length, depth] } = spot;
+  const corner = shopPlan(spot, site.roads);
   const [a, b, d, e] = [
     corner(-length / 2, depth / 2),
     corner(length / 2, depth / 2),
@@ -35,7 +55,7 @@ export function openShop(
   ];
   const ring = [a, b, d, e];
   const heights = ring.map((p) => getElevationAt(p.x, p.z));
-  const floor = Math.max(...heights) + FLOOR_LIFT;
+  const floor = Math.max(...heights) + lift;
   site.addShape(ring);
   for (let u = -length / 2; u <= length / 2; u += FRONT_REACH) {
     site.addSpot(corner(u, depth / 2 + FRONT_REACH), FRONT_REACH);

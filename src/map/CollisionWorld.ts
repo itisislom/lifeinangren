@@ -11,6 +11,7 @@ interface Wall {
 }
 
 interface Platform {
+  readonly edges: readonly Wall[];
   readonly ring: readonly ScenePoint[];
   readonly top: number;
 }
@@ -29,13 +30,18 @@ function cellIndex(value: number): number {
   return Math.floor(value / CELL_SIZE) + ROW / 2;
 }
 
+function createWall(a: ScenePoint, b: ScenePoint, radius: number): Wall {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  return { ax: a.x, az: a.z, dx, dz, lengthSquared: dx * dx + dz * dz, radius };
+}
+
 export class CollisionWorld {
   private readonly cells = new Map<number, Cell>();
 
   addWall(a: ScenePoint, b: ScenePoint, radius = 0): void {
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const wall = { ax: a.x, az: a.z, dx, dz, lengthSquared: dx * dx + dz * dz, radius };
+    const wall = createWall(a, b, radius);
+    const { dx, dz } = wall;
     const margin = radius + REACH;
     const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / CELL_SIZE));
     const touched = new Set<Cell>();
@@ -62,7 +68,8 @@ export class CollisionWorld {
     const zs = ring.map((p) => p.z);
     const touched = new Set<Cell>();
     this.visit(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), touched);
-    for (const cell of touched) cell.platforms.push({ ring, top });
+    const edges = ring.map((point, i) => createWall(point, ring[(i + 1) % ring.length]!, 0));
+    for (const cell of touched) cell.platforms.push({ edges, ring, top });
   }
 
   groundAt(point: ScenePoint, terrain: number): number {
@@ -70,6 +77,19 @@ export class CollisionWorld {
     let ground = terrain;
     if (cell) for (const { ring, top } of cell.platforms) if (top > ground && isInsideRing(point, ring)) ground = top;
     return ground;
+  }
+
+  wallsNear({ x, z }: ScenePoint, reach: number, climbable: number): Wall[] {
+    const found = new Set<Wall>();
+    for (let ix = cellIndex(x - reach); ix <= cellIndex(x + reach); ix++) {
+      for (let iz = cellIndex(z - reach); iz <= cellIndex(z + reach); iz++) {
+        const cell = this.cells.get(ix * ROW + iz);
+        if (!cell) continue;
+        for (const wall of cell.walls) found.add(wall);
+        for (const { edges, top } of cell.platforms) if (top > climbable) for (const edge of edges) found.add(edge);
+      }
+    }
+    return [...found];
   }
 
   pushOut(point: { x: number; z: number }, bodyRadius: number): void {

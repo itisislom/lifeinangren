@@ -2,11 +2,14 @@ import type * as THREE from "three";
 import { chunkKey } from "./chunkKey";
 import type { MapMaterials } from "./materials";
 import { MeshBatch } from "./MeshBatch";
+import { WindowBatch } from "./rooms/WindowBatch";
 
 const NAMES = ["plaster", "concrete", "metal", "windows", "paint", "grille", "plants"] as const;
 const CASTS_SHADOW: ReadonlySet<string> = new Set(["plaster", "concrete", "metal", "paint", "plants"]);
 
-export type SiteBatches = Readonly<Record<(typeof NAMES)[number], MeshBatch>>;
+type PlainName = Exclude<(typeof NAMES)[number], "windows">;
+
+export type SiteBatches = Readonly<Record<PlainName, MeshBatch>> & { readonly windows: WindowBatch };
 
 export class ChunkedBatches {
   private readonly chunks = new Map<string, SiteBatches>();
@@ -19,7 +22,7 @@ export class ChunkedBatches {
         plaster: new MeshBatch(),
         concrete: new MeshBatch(),
         metal: new MeshBatch(),
-        windows: new MeshBatch(),
+        windows: new WindowBatch(),
         paint: new MeshBatch(),
         grille: new MeshBatch(),
         plants: new MeshBatch(),

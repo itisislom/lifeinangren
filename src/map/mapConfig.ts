@@ -23,6 +23,7 @@ export const CHUNK_SIZE = 250;
 
 export const AREA_LIFT = 0.07;
 export const PATH_LIFT = 0.1;
+export const COURT_LIFT = 0.12;
 export const ROAD_LIFT = 0.14;
 export const MARKING_LIFT = 0.19;
 export const ROAD_MAX_SEGMENT = 10;

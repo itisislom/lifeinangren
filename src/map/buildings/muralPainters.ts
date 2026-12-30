@@ -75,7 +75,7 @@ export function paintBlueMosaic(p: CellPainter): void {
 export function paintWhiteDoor(p: CellPainter): void {
   p.rect(0, 0, CELL, CELL, "#dcdcd6", 150);
   for (const x of [14, 134]) {
-    p.rect(x, 14, 108, 150, p.shade("#39454b", "#1a2024"), 26);
+    p.glass(x, 14, 108, 150);
     p.rect(x, 176, 108, 70, "#cfcfc8", 150);
   }
   p.rect(120, 130, 16, 26, "#8b8d8c", 80);

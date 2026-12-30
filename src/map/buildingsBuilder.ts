@@ -69,11 +69,13 @@ export function addBuildings(
     const street = nearest(point, streets);
     return street < STREET_FRONT_DISTANCE ? 1000 - street : nearest(point, yardRoads);
   };
+  const roadGap = (point: ScenePoint): number =>
+    Math.min(...roads.map((road) => distanceToLine(point, road.points) - road.width / 2));
 
   const addBlock = (block: Block, spec: BuildingSpec): void => {
     const corner = block.ring[0]!;
     const batches = chunks.at(corner.x, corner.z);
-    addFacades({ batches, spec, block, solids, getElevationAt, ...(onEntrance ? { onEntrance } : {}) });
+    addFacades({ batches, spec, block, solids, getElevationAt, roadGap, ...(onEntrance ? { onEntrance } : {}) });
     addRoof(batches, block, spec);
   };
   for (const building of buildings) {

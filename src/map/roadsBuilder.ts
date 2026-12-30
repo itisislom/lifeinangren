@@ -153,6 +153,7 @@ export function buildRoads(
   roads: readonly RoadData[],
   getElevationAt: ElevationFn,
   { name, lift, material }: RoadLook,
+  corners: ReadonlyArray<readonly ScenePoint[]> = [],
 ): THREE.Mesh[] {
   const surface = new RoadSurface(getElevationAt, lift);
   for (const { points, width } of roads) {
@@ -162,6 +163,7 @@ export function buildRoads(
     }
   }
   addJunctions(surface, roads);
+  for (const corner of corners) surface.addArea(corner);
   return surface.buildMeshes(material, name);
 }
 

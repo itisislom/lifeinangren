@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ROOMS } from "../rooms/roomKinds";
 import type { Facade } from "./Facade";
 import { type FacadeContext, pickCell } from "./facadeLayouts";
 import { addEntrance, addWindow } from "./facadeParts";
@@ -33,7 +34,7 @@ export function layoutKindergarten(context: FacadeContext, facade: Facade, salt:
         continue;
       }
       const cell = pickCell(WINDOWS, seed, salt + floor * 40 + column);
-      addWindow(batches, facade, u, base + SILL, 2.1, 1.5, cell, style.trim);
+      addWindow(batches, facade, u, base + SILL, 2.1, 1.5, cell, style.trim, ROOMS.classroom);
       const panel = PANELS[(column + floor) % PANELS.length]!;
       facade.box(batches.plaster, u - 1.05, u + 1.05, base + 0.22, base + SILL - 0.14, 0, 0.04, panel);
     }

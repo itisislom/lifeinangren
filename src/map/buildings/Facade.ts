@@ -2,6 +2,9 @@ import type * as THREE from "three";
 import type { ScenePoint } from "../../types";
 import type { Entrance } from "../entranceLanes";
 import type { MeshBatch, Uv, Vec3 } from "../MeshBatch";
+import type { RoomKind } from "../rooms/roomKinds";
+import { type GlassPlace, roomView } from "../rooms/roomView";
+import type { WindowBatch } from "../rooms/WindowBatch";
 
 export class Facade {
   readonly length: number;
@@ -57,6 +60,19 @@ export class Facade {
       uvs,
       color,
     );
+  }
+
+  glass(batch: WindowBatch, place: GlassPlace, out: number, kind: RoomKind, uvs: readonly Uv[]): void {
+    const { from, to, bottom, top } = place;
+    const corners = [this.point(from, bottom, out), this.point(to, bottom, out), this.point(to, top, out), this.point(from, top, out)];
+    batch.glass(corners, uvs, roomView(kind, place, this.point(place.roomFrom, kind.isWhole ? bottom - kind.sill : bottom, 0)));
+  }
+
+  sideGlass(batch: WindowBatch, u: number, bottom: number, top: number, back: number, front: number, faces: 1 | -1, kind: RoomKind, uvs: readonly Uv[]): void {
+    const [a, b] = faces === 1 ? [front, back] : [back, front];
+    const corners = [this.point(u, bottom, a), this.point(u, bottom, b), this.point(u, top, b), this.point(u, top, a)];
+    const to = front - back;
+    batch.glass(corners, uvs, roomView(kind, { from: 0, to, bottom, top, roomFrom: 0, roomTo: to }, corners[0]!));
   }
 
   side(batch: MeshBatch, u: number, y0: number, y1: number, back: number, front: number, faces: 1 | -1, color: THREE.Color, uvs?: readonly Uv[]): void {

@@ -11,6 +11,7 @@ import { addGarages, garageRing } from "./garages";
 import { addGardens } from "./gardens";
 import { addGates } from "./gates";
 import { addKerbs } from "./kerbs";
+import type { RoadCorner } from "../roadCorners";
 import { MEDIANS, addMedians } from "./median";
 import {
   ADD_MARKET,
@@ -44,6 +45,7 @@ const PIPE_SPOT_STEP = 3;
 export function addSurroundings(
   chunks: ChunkedBatches,
   site: SiteIndex,
+  corners: readonly RoadCorner[],
   getElevationAt: ElevationFn,
 ): THREE.Object3D[] {
   addLandmarks(chunks, LANDMARKS, site, getElevationAt);
@@ -58,7 +60,7 @@ export function addSurroundings(
   addBasketballHoops(chunks, HOOPS, site, getElevationAt);
   addStoneBlocks(chunks, STONE_BLOCKS, site, getElevationAt);
   addGardens(chunks, GARDENS, getElevationAt);
-  addKerbs(chunks, site, getElevationAt);
+  addKerbs(chunks, site, corners, getElevationAt);
   addPipes(chunks, PIPE_ROUTES, site, getElevationAt);
   addFences(chunks, FENCES, site, getElevationAt);
   addGates(chunks, GATES, site, getElevationAt);

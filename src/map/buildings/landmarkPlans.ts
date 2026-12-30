@@ -1,4 +1,4 @@
-export type WallKind = "blind" | "classes" | "yard" | "entrance" | "mural" | "panels" | "ribbon" | "booth" | "court";
+export type WallKind = "blind" | "classes" | "yard" | "entrance" | "mural" | "panels" | "ribbon" | "booth" | "court" | "canteen" | "toilet";
 
 export interface LandmarkPlan {
   readonly from: readonly [x: number, z: number];
@@ -30,10 +30,10 @@ export const LANDMARKS: readonly LandmarkPlan[] = [
   { ...school, from: [-175.7, 7.2], to: [-133, -18.2], width: 9.4, roof: "gable", roofColor: SLATE, walls: ["classes", "blind", "classes", "classes"] },
   { ...school, from: [-133.6, -24.4], to: [-102, 31], width: 11.6, height: 7.7, roof: "hip", roofColor: BEIGE_SHEET, walls: ["classes", "blind", "court", "blind"] },
   { ...school, from: [-162.5, 30], to: [-117, 2.7], width: 9.8, roof: "hip", roofColor: BEIGE_SHEET, walls: ["classes", "blind", "classes", "classes"] },
-  { ...school, from: [-149, 52.6], to: [-103, 26.4], width: 10.8, roof: "hip", roofColor: BEIGE_SHEET, walls: ["classes", "blind", "yard", "classes"] },
+  { ...school, from: [-149, 52.6], to: [-103, 26.4], width: 10.8, roof: "hip", roofColor: BEIGE_SHEET, walls: ["classes", "blind", "yard", "toilet"] },
   { ...school, from: [-101.6, 31.2], to: [-94.6, 43], width: 9.6, height: 6.9, roof: "flat", roofColor: SLATE, walls: ["classes", "blind", "entrance", "blind"] },
-  { ...school, from: [-95.9, 50], to: [-79.4, 40.1], width: 12.2, height: 7.8, roof: "flat", roofColor: PALE, walls: ["classes", "blind", "classes", "mural"] },
-  { ...school, from: [-79.4, 40.1], to: [-63.6, 30.6], width: 12, height: 7.1, roof: "flat", roofColor: SLATE, walls: ["classes", "panels", "classes", "blind"] },
+  { ...school, from: [-95.9, 50], to: [-79.4, 40.1], width: 12.2, height: 7.8, roof: "flat", roofColor: PALE, walls: ["classes", "blind", "canteen", "mural"] },
+  { ...school, from: [-79.4, 40.1], to: [-63.6, 30.6], width: 12, height: 7.1, roof: "flat", roofColor: SLATE, walls: ["classes", "panels", "canteen", "blind"] },
   { ...school, from: [-93, -2.9], to: [-73.5, 30], width: 13, roof: "flat", roofColor: SLATE, wall: PALE, walls: ["ribbon", "blind", "classes", "blind"], level: [-93, -3] },
   { ...school, from: [-103, 17.4], to: [-88, 9], width: 6, height: 3.8, floors: 1, roof: "flat", roofColor: PALE, walls: ["classes", "blind", "classes", "blind"] },
   { from: [-121.2, 79.6], to: [-117.8, 77.6], width: 3.2, height: 2.7, floors: 1, roof: "hip", roofColor: 0x70453a, wall: 0xd9d7cf, walls: ["blind", "booth", "booth", "booth"] },

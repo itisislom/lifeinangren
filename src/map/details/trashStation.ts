@@ -2,9 +2,10 @@ import * as THREE from "three";
 import { randomFrom } from "../buildings/buildingStyles";
 import { Facade } from "../buildings/Facade";
 import { addCell } from "../buildings/facadeParts";
+import { addGroundDoor } from "../buildings/groundDoor";
 import { BIN_CELL, CARPET_CELL, DOOR_CELLS, NUMBER_CELLS } from "../buildings/windowAtlas";
 import type { ChunkedBatches, SiteBatches } from "../ChunkedBatches";
-import type { Uv } from "../MeshBatch";
+import type { Uv, Vec3 } from "../MeshBatch";
 import { addBeam, addTube } from "../shapes";
 import type { SiteIndex } from "../SiteIndex";
 import type { TrashStation } from "./layout";
@@ -52,15 +53,19 @@ function addBlock(batches: SiteBatches, front: Facade, [u0, u1]: Span, bottom: n
   front.box(batches.paint, a, b, BLOCK_HEIGHT - 0.04, BLOCK_HEIGHT + 0.12, far, near, trim);
   const rear = new Facade(front.ground(a, far), front.ground(b, far), front.baseY);
   rear.panel(batches.paint, 0, rear.length, BLOCK_HEIGHT - 0.04, BLOCK_HEIGHT + 0.42, 0, trim);
+  const gable = (u: number): Vec3[] => [front.point(u, BLOCK_HEIGHT + 0.12, near), front.point(u, BLOCK_HEIGHT + 0.12, far), top(u, far)];
+  const slope: Uv[] = [[0, 0], [near - far, 0], [near - far, 0.3]];
+  batches.paint.polygon(gable(b), slope, trim);
+  batches.paint.polygon(gable(a).reverse(), [...slope].reverse(), trim);
 }
 
-function addHouse(batches: SiteBatches, front: Facade, [u0, u1]: Span, bottom: number, { depth, roof }: Look): void {
+function addHouse(batches: SiteBatches, front: Facade, [u0, u1]: Span, bottom: number, { depth, roof }: Look, getElevationAt: ElevationFn): void {
   const corners = [front.ground(u0, 0), front.ground(u1, 0), front.ground(u1, -depth), front.ground(u0, -depth)];
   corners.forEach((corner, i) => {
     const wall = new Facade(corners[(i + 1) % 4]!, corner, front.baseY);
     wall.panel(batches.paint, 0, wall.length, PLINTH, HOUSE_HEIGHT, 0, WHITE);
     wall.box(batches.concrete, 0, wall.length, bottom, PLINTH, 0, 0.06, ROUGH);
-    if (i === 1) addCell(batches, wall, 1.6, 2.6, 0.05, 2.1, DOOR_CELLS.green, 0.03);
+    if (i === 1) addGroundDoor(batches, wall, 1.6, 2.6, DOOR_CELLS.green, getElevationAt);
   });
   const [a, b, near, far] = [u0 - ROOF_EAVES, u1 + ROOF_EAVES, ROOF_EAVES, -depth - ROOF_EAVES];
   const eaves = HOUSE_HEIGHT + 0.06;
@@ -133,7 +138,7 @@ export function addTrashStation(
   addBlock(batches, front, LEFT_BLOCK, bottom, BEIGE, look);
   addBlock(batches, front, RIGHT_BLOCK, bottom, PALE, look);
   if (hasNumber) addCell(batches, front, RIGHT_BLOCK[0] + 0.35, RIGHT_BLOCK[0] + 1.1, 1.05, 1.5, NUMBER_CELLS.trashStation, 0.02);
-  addHouse(batches, front, house, bottom, look);
+  addHouse(batches, front, house, bottom, look, getElevationAt);
   addBay(batches, front, bottom, depth, hasCarpets);
   const { solids } = site;
   site.addShape(front.footprint(0, front.length, -depth, 0));

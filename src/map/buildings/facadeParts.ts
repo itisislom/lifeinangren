@@ -1,9 +1,11 @@
 import * as THREE from "three";
+import type { ScenePoint } from "../../types";
 import type { SiteBatches } from "../ChunkedBatches";
 import type { CollisionWorld } from "../CollisionWorld";
 import type { Facade } from "./Facade";
 import { randomFrom } from "./buildingStyles";
-import { AIRCON_CELL, SLOT_CELL, cellUvs } from "./windowAtlas";
+import type { RoomKind } from "../rooms/roomKinds";
+import { AIRCON_CELL, SLOT_CELL, cellUvs, roomBehind } from "./windowAtlas";
 
 const CLEAR = new THREE.Color(1, 1, 1);
 const STEP_COLOR = new THREE.Color(0x9d978c);
@@ -14,6 +16,9 @@ const TRIM_OUT = 0.08;
 const STEP_HEIGHT = 0.17;
 const STEP_DEPTH = 0.32;
 const MAX_STEPS = 14;
+const PLATFORM_DEPTH = 1.6;
+const NARROW_PLATFORM = 1;
+const KERB_ROOM = 0.3;
 
 export function addCell(
   { windows }: SiteBatches,
@@ -24,8 +29,11 @@ export function addCell(
   y1: number,
   cell: number,
   out = GLASS_OUT,
+  room = roomBehind(cell),
+  [roomFrom, roomTo]: readonly [number, number] = [u0, u1],
 ): void {
-  facade.panel(windows, u0, u1, y0, y1, out, CLEAR, cellUvs(cell));
+  if (room) facade.glass(windows, { from: u0, to: u1, bottom: y0, top: y1, roomFrom, roomTo }, out, room, cellUvs(cell));
+  else facade.panel(windows, u0, u1, y0, y1, out, CLEAR, cellUvs(cell));
 }
 
 export function addWindow(
@@ -37,12 +45,14 @@ export function addWindow(
   height: number,
   cell: number,
   trim: THREE.Color,
+  room?: RoomKind,
+  span?: readonly [number, number],
 ): void {
   const { plaster } = batches;
   const u0 = center - width / 2;
   const u1 = center + width / 2;
   const top = sill + height;
-  addCell(batches, facade, u0, u1, sill, top, cell);
+  addCell(batches, facade, u0, u1, sill, top, cell, GLASS_OUT, room, span);
   facade.panel(plaster, u0 - TRIM_WIDTH, u0, sill, top + TRIM_WIDTH, TRIM_OUT, trim);
   facade.panel(plaster, u1, u1 + TRIM_WIDTH, sill, top + TRIM_WIDTH, TRIM_OUT, trim);
   facade.panel(plaster, u0, u1, top, top + TRIM_WIDTH, TRIM_OUT, trim);
@@ -74,6 +84,7 @@ export function addStrip(
 export interface EntranceSite {
   readonly solids: CollisionWorld;
   readonly getElevationAt: (x: number, z: number) => number;
+  readonly roadGap: (point: ScenePoint) => number;
 }
 
 export function addEntrance(
@@ -82,19 +93,21 @@ export function addEntrance(
   center: number,
   bottom: number,
   doorCell: number,
-  { solids, getElevationAt }: EntranceSite,
+  { solids, getElevationAt, roadGap }: EntranceSite,
 ): void {
   const { concrete } = batches;
+  const nearestRoad = Math.min(...[-1.4, 0, 1.4].map((side) => roadGap(facade.ground(center + side, 0))));
+  const depth = Math.min(Math.max(nearestRoad - KERB_ROOM, NARROW_PLATFORM), PLATFORM_DEPTH);
   addCell(batches, facade, center - 0.8, center + 0.8, 0, 2.2, doorCell, 0.09);
-  facade.box(concrete, center - 1.4, center + 1.4, 2.45, 2.6, 0, 1.5, CANOPY_COLOR);
-  facade.box(concrete, center - 1.4, center + 1.4, bottom, 0, 0, 1.6, STEP_COLOR);
+  facade.box(concrete, center - 1.4, center + 1.4, 2.45, 2.6, 0, depth - 0.1, CANOPY_COLOR);
+  facade.box(concrete, center - 1.4, center + 1.4, bottom, 0, 0, depth, STEP_COLOR);
   for (const u of [center - 1.32, center + 1.2]) {
-    facade.box(concrete, u, u + 0.12, 0, 2.45, 1.34, 1.46, CANOPY_COLOR);
-    solids.addPost(facade.ground(u + 0.06, 1.4), 0.06);
+    facade.box(concrete, u, u + 0.12, 0, 2.45, depth - 0.26, depth - 0.14, CANOPY_COLOR);
+    solids.addPost(facade.ground(u + 0.06, depth - 0.2), 0.06);
   }
-  solids.addPlatform(facade.footprint(center - 1.4, center + 1.4, 0, 1.6), facade.baseY);
+  solids.addPlatform(facade.footprint(center - 1.4, center + 1.4, 0, depth), facade.baseY);
   for (let step = 1; step <= MAX_STEPS; step++) {
-    const back = 1.6 + (step - 1) * STEP_DEPTH;
+    const back = depth + (step - 1) * STEP_DEPTH;
     const { x, z } = facade.ground(center, back + STEP_DEPTH);
     const ground = getElevationAt(x, z) - facade.baseY;
     const top = -step * STEP_HEIGHT;

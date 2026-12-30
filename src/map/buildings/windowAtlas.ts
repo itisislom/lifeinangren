@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import type { Uv } from "../MeshBatch";
+import { type RoomKind, ROOMS } from "../rooms/roomKinds";
+import { addRooms, type RoomTextures } from "../rooms/roomShader";
 import {
   CELL,
   CellPainter,
@@ -63,6 +65,21 @@ export const ZIGZAG_CELL = 57;
 export const SHOPFRONT_CELL = 58;
 export const BLUE_SHOP_DOOR_CELL = 59;
 
+const ROOMS_BEHIND: ReadonlyMap<number, RoomKind> = new Map<number, RoomKind>([
+  ...WINDOW_CELLS.map((cell) => [cell, ROOMS.home] as const),
+  ...RIBBON_CELLS.map((cell) => [cell, ROOMS.loggia] as const),
+  [SHOP_CELL, ROOMS.shop],
+  [GLASS_CELL, ROOMS.hall],
+  [SLOT_CELL, ROOMS.stairs],
+  ...Object.values(DOOR_CELLS).map((cell) => [cell, ROOMS.porch] as const),
+  [WHITE_DOOR_CELL, ROOMS.porch],
+  ...[SHOPFRONT_CELL, SHOP_DOOR_CELL, BLUE_SHOP_DOOR_CELL].map((cell) => [cell, ROOMS.shop] as const),
+]);
+
+export function roomBehind(cell: number): RoomKind | undefined {
+  return ROOMS_BEHIND.get(cell);
+}
+
 type Context = CanvasRenderingContext2D;
 
 export function cellUvs(cell: number): readonly Uv[] {
@@ -100,18 +117,18 @@ export const ADD_SIGN_UVS = halfUvs(LONG_SIGN_UVS, false);
 function paintAll(color: Context, rough: Context): void {
   const cell = (index: number): CellPainter =>
     new CellPainter(color, rough, (index % COLUMNS) * CELL, Math.floor(index / COLUMNS) * CELL);
-  paintGlazing(cell(0), 2, "#e4e5e2", "#d9d2c3", 11);
-  paintGlazing(cell(1), 3, "#e8e8e5", "#e3ded2", 23);
-  paintGlazing(cell(2), 2, "#dfe0dc", null, 0);
-  paintGlazing(cell(3), 3, "#e6e6e2", "#b99a86", 37);
-  paintGlazing(cell(4), 3, "#6a4a36", "#cfc4ae", 41);
-  paintGlazing(cell(5), 2, "#7b5a41", null, 0);
-  paintGlazing(cell(6), 3, "#b8b2a2", "#9aa7a0", 53);
-  paintGlazing(cell(7), 2, "#3a3836", "#cdc6b6", 67);
+  paintGlazing(cell(0), 2, "#e4e5e2");
+  paintGlazing(cell(1), 3, "#e8e8e5");
+  paintGlazing(cell(2), 2, "#dfe0dc");
+  paintGlazing(cell(3), 3, "#e6e6e2");
+  paintGlazing(cell(4), 3, "#6a4a36");
+  paintGlazing(cell(5), 2, "#7b5a41");
+  paintGlazing(cell(6), 3, "#b8b2a2");
+  paintGlazing(cell(7), 2, "#3a3836");
   paintSlot(cell(SLOT_CELL));
-  paintGlazing(cell(10), 4, "#dcdedb", "#cfc9bb", 71);
-  paintGlazing(cell(11), 4, "#a89f8f", null, 0);
-  paintGlazing(cell(SHOP_CELL), 3, "#cfd3d6", null, 0);
+  paintGlazing(cell(10), 4, "#dcdedb");
+  paintGlazing(cell(11), 4, "#a89f8f");
+  paintGlazing(cell(SHOP_CELL), 3, "#cfd3d6");
   paintGate(cell(13), "#6d8390", "#50626d", 0.7, 401);
   paintGate(cell(14), "#7a4a3c", "#5e382e", 0.5, 402);
   paintGate(cell(15), "#85888a", "#66696b", 0.9, 403);
@@ -121,16 +138,16 @@ function paintAll(color: Context, rough: Context): void {
   paintBrick(cell(BRICK_CELL));
   paintDiamonds(cell(DIAMOND_CELL));
   paintDots(cell(DOT_CELL));
-  paintGlazing(cell(22), 5, "#e2e3e0", "#d8d0c0", 83);
-  paintGlazing(cell(23), 5, "#6f4c36", "#c9bda6", 89);
-  paintGlazing(cell(24), 4, "#7d97a8", "#c5c6bd", 97);
+  paintGlazing(cell(22), 5, "#e2e3e0");
+  paintGlazing(cell(23), 5, "#6f4c36");
+  paintGlazing(cell(24), 4, "#7d97a8");
   paintDoor(cell(DOOR_CELLS.brown), "#6b5546", "#51402f");
   paintDoor(cell(DOOR_CELLS.blue), "#3f6a96", "#2f5175");
   paintDoor(cell(DOOR_CELLS.green), "#4c7a55", "#385d40");
   paintDoor(cell(DOOR_CELLS.teal), "#4b8587", "#386668");
   paintAircon(cell(AIRCON_CELL));
   paintWhiteDoor(cell(WHITE_DOOR_CELL));
-  paintGlazing(cell(GLASS_CELL), 2, "#e6e7e3", null, 0);
+  paintGlazing(cell(GLASS_CELL), 2, "#e6e7e3");
   paintBlueMosaic(cell(BLUE_MOSAIC_CELL));
   paintBanner(color, rough, 0, (BANNER_CELLS[0] / COLUMNS) * CELL, CELL * 4);
   paintMural(MURAL_CELLS.map(cell));
@@ -163,7 +180,7 @@ function createCanvas(): Context {
   return context;
 }
 
-export function createWindowMaterial(): THREE.Material {
+export function createWindowMaterial(rooms: RoomTextures): THREE.Material {
   const color = createCanvas();
   const rough = createCanvas();
   paintAll(color, rough);
@@ -172,5 +189,7 @@ export function createWindowMaterial(): THREE.Material {
   map.anisotropy = 8;
   const roughnessMap = new THREE.CanvasTexture(rough.canvas);
   roughnessMap.anisotropy = 8;
-  return new THREE.MeshStandardMaterial({ map, roughnessMap, vertexColors: true, envMapIntensity: 1.6 });
+  const material = new THREE.MeshStandardMaterial({ map, roughnessMap, envMapIntensity: 1.6 });
+  addRooms(material, rooms);
+  return material;
 }

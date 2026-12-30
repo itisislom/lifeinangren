@@ -98,30 +98,3 @@ export function createTrunk(kind: TreeKind, sides: number): THREE.BufferGeometry
   }
   return batch.toGeometry();
 }
-
-export function createBillboard([width, height]: readonly [number, number]): THREE.BufferGeometry {
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  const normal = new THREE.Vector3();
-  for (let plane = 0; plane < 2; plane++) {
-    const c = plane === 0 ? 1 : 0;
-    const s = 1 - c;
-    const first = positions.length / 3;
-    for (const [a, b] of CARD_CORNERS) {
-      const across = a * width;
-      positions.push(across * c, (b + 0.5) * height, across * s);
-      normal.set(a * 1.3 * c, 0.35 + (b + 0.5) * 0.55, a * 1.3 * s).normalize();
-      normals.push(normal.x, normal.y, normal.z);
-      uvs.push(a + 0.5, b + 0.5);
-    }
-    indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  return geometry;
-}

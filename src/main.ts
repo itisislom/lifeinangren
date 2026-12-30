@@ -1,4 +1,8 @@
-import { CameraController } from "./core/CameraController";
+import { Car } from "./car/Car";
+import { loadCarAssets } from "./car/carAssets";
+import { CarRide } from "./car/CarRide";
+import { findParkingSpot } from "./car/parkingSpot";
+import { CameraController, type LookLimits } from "./core/CameraController";
 import { GameLoop } from "./core/GameLoop";
 import { Input } from "./core/Input";
 import { SceneManager } from "./core/SceneManager";
@@ -8,20 +12,37 @@ import { FlyController } from "./player/FlyController";
 import { HeadBob, type HeadSway } from "./player/HeadBob";
 import { WalkController } from "./player/WalkController";
 
+const DRIVER_LOOK: LookLimits = {
+  yaw: 2.5,
+  lowestPitch: (yaw) => -0.95 + 0.55 * Math.min(Math.max((Math.abs(yaw) - 0.7) / 1.5, 0), 1),
+};
+
 async function start(): Promise<void> {
   const sceneManager = new SceneManager(document.body, await loadSkyTextures());
   const { camera, renderer, scene } = sceneManager;
   const map = await MapManager.load(scene, renderer);
   const { ground, startPose } = map;
+  map.withEveryTree(() => sceneManager.coverMapWithShadow(ground.bounds));
 
   const cameraController = new CameraController(camera, renderer.domElement, startPose.yaw);
-  const player = new WalkController(startPose, ground);
+  let ride: CarRide | null = null;
+  const player = new WalkController(startPose, {
+    ...ground,
+    pushOut: (point, radius) => {
+      ride?.car.pushOut(point, radius);
+      ground.pushOut(point, radius);
+    },
+  });
   const headBob = new HeadBob();
   const pilot = new FlyController(ground);
   const shadowFocus = camera.position.clone();
   let isFlying = false;
   const input = new Input({
+    KeyF: () => {
+      if (!isFlying) ride?.toggle(camera.position, cameraController);
+    },
     KeyN: () => {
+      if (ride?.isActive) return;
       isFlying = !isFlying;
       if (isFlying) pilot.startFrom(camera.position);
       else player.placeAt(ground.nearestOpen(pilot));
@@ -32,18 +53,30 @@ async function start(): Promise<void> {
     (dt) => {
       if (isFlying) {
         pilot.step(dt, input.move, cameraController.yaw, cameraController.pitch);
+        ride?.step(dt, input.move);
         return;
       }
+      ride?.step(dt, input.move);
+      if (ride?.isActive) return;
       player.step(dt, input.move, cameraController.yaw);
       headBob.step(dt, player.speed, player.sideSpeed);
     },
     (alpha) => {
+      const isRiding = ride?.isActive === true;
+      const isCarMoving = ride !== null && (isRiding || !ride.car.isResting);
+      ride?.render(alpha, camera, cameraController);
+      sceneManager.setCabinView(isRiding);
+      if (isRiding) {
+        map.update(camera.position);
+        sceneManager.render(camera.position, true);
+        return;
+      }
       if (isFlying) {
         pilot.writePosition(alpha, camera.position);
         cameraController.setSway(0, 0);
         map.update(camera.position);
         shadowFocus.copy(camera.position).setY(ground.getElevationAt(camera.position.x, camera.position.z));
-        sceneManager.render(shadowFocus);
+        sceneManager.render(shadowFocus, isCarMoving);
         return;
       }
       player.writeEyePosition(alpha, camera.position);
@@ -53,10 +86,27 @@ async function start(): Promise<void> {
       camera.position.z -= Math.sin(cameraController.yaw) * sway.side;
       cameraController.setSway(sway.pitch, sway.roll);
       map.update(camera.position);
-      sceneManager.render();
+      sceneManager.render(camera.position, isCarMoving);
     },
   );
   loop.start();
+
+  const assets = await loadCarAssets();
+  const car = new Car(assets, map.drive, findParkingSpot(map.roads, startPose, map.drive));
+  const carRide = new CarRide(
+    car,
+    assets.driver,
+    ground,
+    ({ yaw, pitch }) => cameraController.lookAt(yaw, pitch, DRIVER_LOOK),
+    (spot, { yaw, pitch }) => {
+      player.placeAt(spot);
+      cameraController.lookAt(yaw, pitch);
+    },
+  );
+  await renderer.compileAsync(car.model.root, camera, scene);
+  scene.add(car.model.root);
+  sceneManager.addMovingShadow(car.model.solidMeshes);
+  ride = carRide;
 }
 
 function showError(error: unknown): void {

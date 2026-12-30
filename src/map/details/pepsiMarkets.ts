@@ -7,6 +7,7 @@ import {
 } from "../buildings/windowAtlas";
 import type { ChunkedBatches, SiteBatches } from "../ChunkedBatches";
 import type { Uv, Vec3 } from "../MeshBatch";
+import { onFloor, ROOMS } from "../rooms/roomKinds";
 import { addBeam, addTube } from "../shapes";
 import type { SiteIndex } from "../SiteIndex";
 import type { PEPSI_MARKETS, ShopSpot } from "./layout";
@@ -78,8 +79,8 @@ function addOpenMarket(shop: ShopSite, { size: [length, depth, height] }: ShopSp
   front.side(plaster, split, 0, height, inner, 0, 1, WHITE);
   front.panel(plaster, split, length, 0, height, inner, WHITE);
   addCell(batches, front, 0.25, 1.35, 0.7, height - 0.15, POSTER_CELL, 0.03);
-  addCell(batches, front, 1.5, 2.75, 0, 2.25, SHOP_DOOR_CELL, 0.03);
-  addCell(batches, front, 2.9, split - 0.15, 0.7, height - 0.15, SHOPFRONT_CELL, 0.03);
+  addCell(batches, front, 1.5, 2.75, 0, 2.25, SHOP_DOOR_CELL, 0.03, onFloor(ROOMS.shop, 0), [0, split]);
+  addCell(batches, front, 2.9, split - 0.15, 0.7, height - 0.15, SHOPFRONT_CELL, 0.03, onFloor(ROOMS.shop, 0.7), [0, split]);
   front.box(paint, 0.1, 1.42, 0, 0.62, 0, 0.05, BLUE);
   front.box(paint, 2.85, split - 0.05, 0, 0.62, 0, 0.05, BLUE);
   addCell(batches, left, 0.6, depth - 0.6, 0.7, 2.3, POSTER_CELL, 0.03);
@@ -128,10 +129,10 @@ function addClosedMarket(shop: ShopSite, { size: [length, depth, height] }: Shop
     const parts = Math.max(1, Math.round((u1 - u0) / 1.5));
     const step = (u1 - u0) / parts;
     for (let i = 0; i < parts; i++) {
-      addCell(batches, front, u0 + i * step + 0.03, u0 + (i + 1) * step - 0.03, 0.5, 2.37, i % 2 ? SHOPFRONT_CELL : POSTER_CELL, 0.07);
+      addCell(batches, front, u0 + i * step + 0.03, u0 + (i + 1) * step - 0.03, 0.5, 2.37, i % 2 ? SHOPFRONT_CELL : POSTER_CELL, 0.07, i % 2 ? onFloor(ROOMS.market, 0.5) : undefined, [0, length]);
     }
   }
-  addCell(batches, front, 4.15, 5.45, 0, 2.3, BLUE_SHOP_DOOR_CELL, 0.09);
+  addCell(batches, front, 4.15, 5.45, 0, 2.3, BLUE_SHOP_DOOR_CELL, 0.09, onFloor(ROOMS.market, 0), [0, length]);
   for (const [u0, u1] of [[1, 5.4], [8.6, 13]] as const) {
     front.panel(windows, u0, u1, 2.52, 3.02, 0.03, CLEAR, PEPSI_SIGN_UVS);
   }

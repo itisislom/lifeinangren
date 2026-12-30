@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { ScenePoint } from "../../types";
 import type { ChunkedBatches } from "../ChunkedBatches";
 import type { CollisionWorld } from "../CollisionWorld";
+import { COURT_LIFT } from "../mapConfig";
 import type { Vec3 } from "../MeshBatch";
 import { addBeam, addPost } from "../shapes";
 import type { COURT } from "./layout";
@@ -9,7 +10,6 @@ import type { COURT } from "./layout";
 type ElevationFn = (x: number, z: number) => number;
 type CourtPlan = typeof COURT;
 
-const LIFT = 0.12;
 const CELL = 1.5;
 const PIXELS_PER_METER = 24;
 const FENCE_HEIGHT = 4.4;
@@ -69,7 +69,7 @@ export function buildCourtSurface(plan: CourtPlan, getElevationAt: ElevationFn):
   const positions = geometry.getAttribute("position");
   for (let i = 0; i < positions.count; i++) {
     const { x, z } = courtPoint(plan, positions.getX(i), positions.getZ(i));
-    positions.setXYZ(i, x, getElevationAt(x, z) + LIFT, z);
+    positions.setXYZ(i, x, getElevationAt(x, z) + COURT_LIFT, z);
   }
   geometry.computeVertexNormals();
   const material = new THREE.MeshStandardMaterial({

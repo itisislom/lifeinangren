@@ -1,4 +1,4 @@
-import * as THREE from "three";
+import { ROOMS } from "../rooms/roomKinds";
 import { randomFrom } from "./buildingStyles";
 import type { Facade } from "./Facade";
 import { CORNICE, type FacadeContext, PLINTH_TOP, pickCell } from "./facadeLayouts";
@@ -26,7 +26,6 @@ const BAYS: ReadonlyArray<readonly [number, number]> = [
 const BAY_OUT = 0.95;
 const SPANDREL = 1.02;
 const SLAB = 0.24;
-const CLEAR = new THREE.Color(1, 1, 1);
 
 function addSpandrel(context: FacadeContext, facade: Facade, u0: number, u1: number, base: number): void {
   const { batches, spec } = context;
@@ -73,10 +72,10 @@ function addBayStorey(
   addSpandrel(context, facade, u0, u1, base);
   const y0 = base + SPANDREL;
   const cell = pickCell(RIBBON_CELLS, seed, index);
-  addCell(batches, facade, u0 + 0.06, middle, y0, top, cell, BAY_OUT + 0.02);
-  addCell(batches, facade, middle, u1 - 0.06, y0, top, cell, BAY_OUT + 0.02);
-  facade.side(batches.windows, u1 + 0.02, y0, top, 0.1, BAY_OUT, 1, CLEAR, cellUvs(cell));
-  facade.side(batches.windows, u0 - 0.02, y0, top, 0.1, BAY_OUT, -1, CLEAR, cellUvs(cell));
+  addCell(batches, facade, u0 + 0.06, middle, y0, top, cell, BAY_OUT + 0.02, ROOMS.loggia, [u0, u1]);
+  addCell(batches, facade, middle, u1 - 0.06, y0, top, cell, BAY_OUT + 0.02, ROOMS.loggia, [u0, u1]);
+  facade.sideGlass(batches.windows, u1 + 0.02, y0, top, 0.1, BAY_OUT, 1, ROOMS.loggiaSide, cellUvs(cell));
+  facade.sideGlass(batches.windows, u0 - 0.02, y0, top, 0.1, BAY_OUT, -1, ROOMS.loggiaSide, cellUvs(cell));
   addClutter(batches, facade, u0 + (u1 - u0) * (0.2 + 0.6 * randomFrom(seed, index + 9)), y0, BAY_OUT + 0.04, seed, index);
 }
 
@@ -95,7 +94,7 @@ export function layoutYard(context: FacadeContext, facade: Facade, salt: number)
     for (let floor = 1; floor <= floors; floor++) {
       const y = PLINTH_TOP + (floor - 0.32) * storey;
       if (y < 2.8 || y + 0.5 > height - 0.2) continue;
-      for (const u of [middle - 0.95, middle + 0.1]) addCell(batches, facade, u, u + 0.85, y, y + 0.42, SLOT_CELL, 0.09);
+      for (const u of [middle - 0.95, middle + 0.1]) addCell(batches, facade, u, u + 0.85, y, y + 0.42, SLOT_CELL, 0.09, ROOMS.stairs, [middle - 1.7, middle + 1.7]);
     }
     addEntrance(batches, facade, middle, bottom, DOOR_CELLS[style.door], context);
     context.onEntrance?.(facade.doorway(middle));
@@ -146,7 +145,7 @@ export function layoutEnd(context: FacadeContext, facade: Facade, salt: number):
     for (let floor = 0; floor < floors; floor++) {
       const sill = PLINTH_TOP + floor * storey + 0.75;
       addWindow(batches, facade, middle + 2, sill, 1.4, 1.45, pickCell(WINDOW_CELLS, seed, salt + floor), style.trim);
-      addCell(batches, facade, middle - 2.3, middle - 1.7, sill + 0.5, sill + 0.95, SLOT_CELL, 0.03);
+      addCell(batches, facade, middle - 2.3, middle - 1.7, sill + 0.5, sill + 0.95, SLOT_CELL, 0.03, ROOMS.bathroom);
     }
   }
 }

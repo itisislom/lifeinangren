@@ -26,7 +26,7 @@ const GATE_GREEN = 0x3f8a5c;
 export const FENCES: readonly FenceLine[] = [
   { kind: "bars", color: TEAL, line: [[-140, 92], [-130, 86], [-121, 81]] },
   { kind: "bars", color: TEAL, line: [[-114, 77], [-90, 63], [-57, 44]] },
-  { kind: "blocks", color: BLOCK, line: [[-57, 44], [-61, 36]] },
+  { kind: "blocks", color: BLOCK, line: [[-57, 44], [-60.62, 35.7]] },
   {
     kind: "masonry",
     color: CLAY,

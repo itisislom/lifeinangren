@@ -6,8 +6,8 @@ import { addTreeWind } from "../wind";
 const SIZE = 1024;
 const CELL = SIZE / 2;
 const LEAVES = 300;
-const LEAF_SHEEN = 0.4;
-const LEAF_GLOW = 1.5;
+export const LEAF_SHEEN = 0.4;
+export const LEAF_GLOW = 1.5;
 const TONES = ["#4d6a2c", "#5b7a33", "#6b8a3b", "#46622a", "#7c9a48", "#557031"];
 
 function bleedColor(pixels: Uint8ClampedArray): void {

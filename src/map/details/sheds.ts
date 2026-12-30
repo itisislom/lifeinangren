@@ -3,10 +3,13 @@ import type { ScenePoint } from "../../types";
 import { randomFrom } from "../buildings/buildingStyles";
 import { Facade } from "../buildings/Facade";
 import { addCell } from "../buildings/facadeParts";
+import { addGroundDoor } from "../buildings/groundDoor";
 import { DOOR_CELLS, SHOP_CELL } from "../buildings/windowAtlas";
 import type { ChunkedBatches } from "../ChunkedBatches";
+import { ROOMS } from "../rooms/roomKinds";
 import type { SiteIndex } from "../SiteIndex";
 import type { SHEDS } from "./layout";
+import { squareToRoad } from "./squareToRoad";
 
 type ElevationFn = (x: number, z: number) => number;
 
@@ -21,7 +24,8 @@ export function addSheds(
   getElevationAt: ElevationFn,
 ): number {
   let placed = 0;
-  sheds.forEach(({ at, size: [length, depth, height], angle, wall, roof, open }, index) => {
+  sheds.forEach(({ at, size: [length, depth, height], angle: drawn, wall, roof, open }, index) => {
+    const angle = squareToRoad(at, drawn, site.roads);
     const right = { x: Math.cos(angle), z: Math.sin(angle) };
     const corner = (u: number, v: number): ScenePoint => ({
       x: at.x + right.x * u - right.z * v,
@@ -61,8 +65,8 @@ export function addSheds(
         return;
       }
       const door = Object.values(DOOR_CELLS)[Math.floor(randomFrom(index, 1) * 4)]!;
-      addCell(batches, facade, 0.6, 1.8, 0.05, 2.15, door, 0.03);
-      for (let u = 2.6; u + 1.6 < facade.length; u += 2.6) addCell(batches, facade, u, u + 1.5, 1, 2.1, SHOP_CELL, 0.03);
+      addGroundDoor(batches, facade, 0.6, 1.8, door, getElevationAt);
+      for (let u = 2.6; u + 1.6 < facade.length; u += 2.6) addCell(batches, facade, u, u + 1.5, 1, 2.1, SHOP_CELL, 0.03, ROOMS.store);
     });
     const front = new Facade(ring[1]!, ring[0]!, floor);
     const roofAt = (u: number, out: number, lift: number) =>

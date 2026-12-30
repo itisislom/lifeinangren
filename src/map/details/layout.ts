@@ -1,6 +1,9 @@
 import type { ScenePoint } from "../../types";
 import { street, streetPoint } from "../streetGrid";
 
+const ALONG = -Math.PI / 6;
+const ACROSS = Math.PI / 3;
+
 export type Line = ReadonlyArray<readonly [x: number, z: number]>;
 
 export interface GarageRow {
@@ -13,7 +16,7 @@ export interface GarageRow {
 export const GARAGE_ROWS: readonly GarageRow[] = [
   { from: [-196, 175], to: [-120, 131], depth: 14, doubled: true },
   { from: [-151, 124], to: [-138, 117], depth: 7, doubled: false },
-  { from: [142, -99], to: [178, -120], depth: 7, doubled: false },
+  { from: [151.82, -104.73], to: [178, -120], depth: 7, doubled: false },
   { from: [168, -120], to: [198, -133], depth: 12, doubled: true },
   { from: [212, -114], to: [200, -136], depth: 6, doubled: false },
   { from: [158, -70], to: [146, -91], depth: 6, doubled: false },
@@ -126,14 +129,14 @@ export interface ShopSpot {
   readonly angle: number;
 }
 
-export const ADD_MARKET: ShopSpot = { at: { x: 175, z: 81 }, size: [13, 8, 3.3], angle: -0.5236 };
+export const ADD_MARKET: ShopSpot = { at: { x: 175, z: 81 }, size: [13, 8, 3.3], angle: ALONG };
 
 export const PEPSI_MARKETS: ReadonlyArray<ShopSpot & { readonly kind: "open" | "closed" }> = [
-  { kind: "open", at: { x: 44, z: 178 }, size: [11, 6, 2.75], angle: -0.5236 },
-  { kind: "closed", at: { x: -50, z: 218 }, size: [14, 9, 3.1], angle: -0.5236 },
+  { kind: "open", at: { x: 44, z: 178 }, size: [11, 6, 2.75], angle: ALONG },
+  { kind: "closed", at: { x: -50, z: 218 }, size: [14, 9, 3.1], angle: ALONG },
 ];
 
-export const BUS_STOP = { at: { x: 127.7, z: 138.9 }, angle: -0.5236 } as const;
+export const BUS_STOP = { at: { x: 127.7, z: 138.9 }, angle: ALONG } as const;
 
 export const BUSH_FIELD: Line = [
   [-128, -61], [-83, -86], [-64, -72], [-52, -30], [-43, 10], [-52, 31], [-64, 22], [-84, -14], [-112, -42],
@@ -147,27 +150,27 @@ export const SHEDS: ReadonlyArray<{
   readonly roof: number;
   readonly open?: boolean;
 }> = [
-  { at: { x: -206, z: 160 }, size: [9, 5, 2.7], angle: -0.5, wall: 0xb5ad9d, roof: 0xd4d3ce },
-  { at: { x: -195, z: 149 }, size: [5, 5, 2.6], angle: -0.5, wall: 0xaaa79c, roof: 0xc9c7c0 },
-  { at: { x: -178, z: 141 }, size: [8, 5, 2.7], angle: -0.5, wall: 0xb8b2a2, roof: 0xd4d3ce },
-  { at: { x: 47, z: -70 }, size: [5, 5, 2.4], angle: -0.5, wall: 0x7c93a0, roof: 0x9a3f3c, open: true },
-  { at: { x: 3, z: -90 }, size: [6, 6, 2.7], angle: -0.5, wall: 0xb2a994, roof: 0xa58a7d },
-  { at: streetPoint(38.5, 41.2), size: [17, 4, 2.9], angle: -0.5236, wall: 0xb9b19d, roof: 0xb9b5aa, open: true },
-  { at: streetPoint(12.4, 37.7), size: [10, 5.4, 2.6], angle: 1.047, wall: 0xc5c1b4, roof: 0xd4d6d4 },
-  { at: { x: 61, z: -55 }, size: [9, 4, 2.6], angle: 1.05, wall: 0x8fa9a8, roof: 0xc6c3b9, open: true },
-  { at: { x: 93, z: -76 }, size: [9, 4, 2.6], angle: 1.05, wall: 0x8fa9a8, roof: 0xc6c3b9, open: true },
-  { at: { x: 137, z: -8 }, size: [14, 7, 3.2], angle: -0.52, wall: 0xc3b89f, roof: 0xb9b3a6 },
-  { at: { x: -118, z: 263 }, size: [7, 4, 2.8], angle: 1.05, wall: 0xb8b2a2, roof: 0x6f8fae },
-  { at: { x: -163, z: 108 }, size: [14, 5, 3], angle: -0.52, wall: 0x74aba6, roof: 0xb9ad99, open: true },
-  { at: { x: -212, z: 139 }, size: [14, 6, 3], angle: -0.52, wall: 0x74aba6, roof: 0xb3ab9b, open: true },
-  { at: { x: 74, z: -118 }, size: [23, 5, 3], angle: -0.52, wall: 0xcac4b3, roof: 0xd9d9d4 },
-  { at: { x: -248, z: 83 }, size: [10, 5, 2.8], angle: -1.05, wall: 0xb5ad9d, roof: 0xbbb9b2 },
-  { at: { x: -230, z: 73 }, size: [8, 5, 2.8], angle: -0.5, wall: 0xaaa79c, roof: 0xc5c5c0 },
-  { at: { x: -280, z: 66 }, size: [6, 6, 2.6], angle: 1.05, wall: 0xaca699, roof: 0xb4bcbf },
-  { at: { x: -237, z: 101 }, size: [12, 6, 2.7], angle: 1.05, wall: 0xb0a897, roof: 0xb9b6ad },
-  { at: { x: -221, z: 80 }, size: [8, 6, 2.7], angle: -0.5, wall: 0xb2ab9c, roof: 0xd2d0c9 },
-  { at: { x: -213, z: 62 }, size: [4, 12, 2.6], angle: -0.5, wall: 0xb5ad9d, roof: 0xcdcbc4 },
-  { at: { x: -204, z: 45 }, size: [6, 5, 2.6], angle: -0.5, wall: 0xb5ad9d, roof: 0xdddbd4 },
-  { at: { x: 163, z: 61 }, size: [13, 7, 3], angle: -0.5236, wall: 0xe4e3dc, roof: 0xc9cbc9 },
-  { at: { x: 212, z: 50 }, size: [9, 4, 2.7], angle: 1.05, wall: 0xb2a48c, roof: 0xb7b2a6 },
+  { at: { x: -206, z: 160 }, size: [9, 5, 2.7], angle: ALONG, wall: 0xb5ad9d, roof: 0xd4d3ce },
+  { at: { x: -195, z: 149 }, size: [5, 5, 2.6], angle: ALONG, wall: 0xaaa79c, roof: 0xc9c7c0 },
+  { at: { x: -178, z: 141 }, size: [8, 5, 2.7], angle: ALONG, wall: 0xb8b2a2, roof: 0xd4d3ce },
+  { at: { x: 47, z: -70 }, size: [5, 5, 2.4], angle: ALONG, wall: 0x7c93a0, roof: 0x9a3f3c, open: true },
+  { at: { x: 3, z: -90 }, size: [6, 6, 2.7], angle: ALONG, wall: 0xb2a994, roof: 0xa58a7d },
+  { at: streetPoint(38.5, 41.2), size: [17, 4, 2.9], angle: ALONG, wall: 0xb9b19d, roof: 0xb9b5aa, open: true },
+  { at: streetPoint(12.4, 37.7), size: [10, 5.4, 2.6], angle: ACROSS, wall: 0xc5c1b4, roof: 0xd4d6d4 },
+  { at: { x: 61, z: -55 }, size: [9, 4, 2.6], angle: ACROSS, wall: 0x8fa9a8, roof: 0xc6c3b9, open: true },
+  { at: { x: 93, z: -76 }, size: [9, 4, 2.6], angle: ACROSS, wall: 0x8fa9a8, roof: 0xc6c3b9, open: true },
+  { at: { x: 137, z: -8 }, size: [14, 7, 3.2], angle: ALONG, wall: 0xc3b89f, roof: 0xb9b3a6 },
+  { at: { x: -118, z: 263 }, size: [7, 4, 2.8], angle: ACROSS, wall: 0xb8b2a2, roof: 0x6f8fae },
+  { at: { x: -163, z: 108 }, size: [14, 5, 3], angle: ALONG, wall: 0x74aba6, roof: 0xb9ad99, open: true },
+  { at: { x: -212, z: 139 }, size: [14, 6, 3], angle: ALONG, wall: 0x74aba6, roof: 0xb3ab9b, open: true },
+  { at: { x: 74, z: -118 }, size: [23, 5, 3], angle: ALONG, wall: 0xcac4b3, roof: 0xd9d9d4 },
+  { at: { x: -248, z: 83 }, size: [10, 5, 2.8], angle: ACROSS, wall: 0xb5ad9d, roof: 0xbbb9b2 },
+  { at: { x: -230, z: 73 }, size: [8, 5, 2.8], angle: ALONG, wall: 0xaaa79c, roof: 0xc5c5c0 },
+  { at: { x: -280, z: 66 }, size: [6, 6, 2.6], angle: ACROSS, wall: 0xaca699, roof: 0xb4bcbf },
+  { at: { x: -237, z: 101 }, size: [12, 6, 2.7], angle: ACROSS, wall: 0xb0a897, roof: 0xb9b6ad },
+  { at: { x: -221, z: 80 }, size: [8, 6, 2.7], angle: ALONG, wall: 0xb2ab9c, roof: 0xd2d0c9 },
+  { at: { x: -213, z: 62 }, size: [4, 12, 2.6], angle: ALONG, wall: 0xb5ad9d, roof: 0xcdcbc4 },
+  { at: { x: -204, z: 45 }, size: [6, 5, 2.6], angle: ALONG, wall: 0xb5ad9d, roof: 0xdddbd4 },
+  { at: { x: 170.3, z: 66.9 }, size: [13, 7, 3], angle: ACROSS - Math.PI, wall: 0xe4e3dc, roof: 0xc9cbc9 },
+  { at: { x: 212, z: 50 }, size: [9, 4, 2.7], angle: ACROSS, wall: 0xb2a48c, roof: 0xb7b2a6 },
 ];

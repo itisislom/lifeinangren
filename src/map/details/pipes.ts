@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { ScenePoint } from "../../types";
 import type { ChunkedBatches } from "../ChunkedBatches";
 import type { CollisionWorld } from "../CollisionWorld";
 import type { Vec3 } from "../MeshBatch";
@@ -28,6 +29,7 @@ const STEEL = new THREE.Color(0x6f7f7c);
 const BAND = new THREE.Color(0x4b443e);
 const BAND_LENGTH = 0.09;
 const CHAMBER_HEIGHT = 0.62;
+const LEG_GAP = 0.35;
 
 function addChamber(chunks: ChunkedBatches, kind: PipeKind, stop: PipeStop, ground: number, solids: CollisionWorld): void {
   const { concrete, plaster } = chunks.at(stop.x, stop.z);
@@ -41,6 +43,17 @@ function addChamber(chunks: ChunkedBatches, kind: PipeKind, stop: PipeStop, grou
   solids.addWall(end(-half + depth / 2), end(half - depth / 2), depth / 2);
 }
 
+function supportReach(kind: PipeKind): number {
+  const { radius, spacing } = LOOKS[kind];
+  return spacing / 2 + radius + 0.08;
+}
+
+function supportLegs(kind: PipeKind, stop: PipeStop): ScenePoint[] {
+  if (stop.height !== PORTAL_HEIGHT) return [stop];
+  const reach = supportReach(kind);
+  return [-reach, reach].map((shift) => ({ x: stop.x + stop.shiftX * shift, z: stop.z + stop.shiftZ * shift }));
+}
+
 function addSupport(
   chunks: ChunkedBatches,
   kind: PipeKind,
@@ -49,14 +62,12 @@ function addSupport(
   solids: CollisionWorld,
 ): void {
   const { paint, plaster, concrete } = chunks.at(stop.x, stop.z);
-  const { radius, spacing } = LOOKS[kind];
+  const { radius } = LOOKS[kind];
   const top = ground + stop.height - radius;
-  const reach = spacing / 2 + radius + 0.08;
+  const reach = supportReach(kind);
   const at = (shift: number, y: number): Vec3 => [stop.x + stop.shiftX * shift, y, stop.z + stop.shiftZ * shift];
   if (stop.height === PORTAL_HEIGHT) {
-    for (const shift of [-reach, reach]) {
-      solids.addPost({ x: stop.x + stop.shiftX * shift, z: stop.z + stop.shiftZ * shift }, 0.08);
-    }
+    for (const leg of supportLegs(kind, stop)) solids.addPost(leg, 0.08);
     for (const shift of [-reach, reach]) addBeam(paint, at(shift, ground - 0.4), at(shift, top), 0.17, 0.17, RUSTY);
     addBeam(paint, at(-reach - 0.1, top - 0.07), at(reach + 0.1, top - 0.07), 0.14, 0.14, RUSTY);
   } else if (kind === "main") {
@@ -115,7 +126,8 @@ export function addPipes(
       }
     });
     for (const stop of stops) {
-      if (!site.isClearOfRoads(stop, 0.35) || !site.isClearOfShapes(stop, 0.3)) continue;
+      const legs = supportLegs(kind, stop);
+      if (!legs.every((leg) => site.isClearOfRoads(leg, LEG_GAP)) || !site.isClearOfShapes(stop, 0.3)) continue;
       addSupport(chunks, kind, stop, getElevationAt(stop.x, stop.z), site.solids);
     }
     for (const [stop, height] of [[stops[0]!, endHeights[0]], [stops.at(-1)!, endHeights[1]]] as const) {

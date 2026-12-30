@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { SiteBatches } from "../ChunkedBatches";
 import type { CollisionWorld } from "../CollisionWorld";
+import { type RoomKind, onFloor, ROOMS } from "../rooms/roomKinds";
 import { addBeam, addTube } from "../shapes";
 import type { Facade } from "./Facade";
 import { addCell, addWindow } from "./facadeParts";
@@ -35,8 +36,16 @@ const CLASS_CELLS = [0, 1, 3, 1] as const;
 const COURT_STEPS = 3;
 const STEP_RISE = 0.16;
 const CLASS_STEP = 2.95;
+const STAIR_TREADS = 18;
+const ENTRANCE_ROOM = 9.5;
+const TOILET_COLUMNS: ReadonlySet<number> = new Set([0, 1, 2]);
 
-function addClasses(context: WallContext, doors: ReadonlySet<number> = new Set()): void {
+interface GroundFloor {
+  readonly blank?: ReadonlySet<number>;
+  readonly room?: RoomKind;
+}
+
+function addClasses(context: WallContext, { blank, room = ROOMS.classroom }: GroundFloor = {}): void {
   const { batches, facade, height, floors, seed, trim, isOpen } = context;
   const storey = (height - 0.4) / floors;
   const columns = Math.floor((facade.length - 0.8) / CLASS_STEP);
@@ -45,10 +54,10 @@ function addClasses(context: WallContext, doors: ReadonlySet<number> = new Set()
   for (let floor = 0; floor < floors; floor++) {
     for (let column = 0; column < columns; column++) {
       const u = (column + 0.5) * step;
-      if (!isOpen(u - 1.3, 0.4) || !isOpen(u + 1.3, 0.4)) continue;
-      if (floor === 0 && doors.has(column)) continue;
+      if ([-1.3, 1.3].some((side) => !isOpen(u + side, 0.4) || !isOpen(u + side, 0.05))) continue;
+      if (floor === 0 && blank?.has(column)) continue;
       const cell = CLASS_CELLS[Math.floor(randomFrom(seed, floor * 50 + column) * CLASS_CELLS.length)]!;
-      addWindow(batches, facade, u, floor * storey + 0.85, 2.3, 2.05, cell, trim);
+      addWindow(batches, facade, u, floor * storey + 0.85, 2.3, 2.05, cell, trim, floor === 0 ? room : ROOMS.classroom);
     }
   }
 }
@@ -89,7 +98,7 @@ function addCourtFront(context: WallContext): void {
     if (run.length > 1) doors.add(run[Math.floor(run.length / 2)]!);
     run = [];
   }
-  addClasses(context, doors);
+  addClasses(context, { blank: doors });
   for (const column of doors) {
     const u = (column + 0.5) * step;
     const sill = COURT_STEPS * STEP_RISE;
@@ -110,7 +119,7 @@ function addShrub({ plants }: SiteBatches, facade: Facade, u: number, out: numbe
 
 function addYardFront(context: WallContext): void {
   const { batches, facade, isOpen, getElevationAt } = context;
-  addClasses(context);
+  addClasses(context, { blank: TOILET_COLUMNS });
   const last = facade.length;
   for (let u = 0.6; u < last; u += 3) {
     if (!isOpen(u + 1.5, 1)) continue;
@@ -120,7 +129,7 @@ function addYardFront(context: WallContext): void {
   }
   addCell(batches, facade, 4.6, 6.6, 0, 2.5, WHITE_DOOR_CELL, 0.12);
   addSteps(context, 5.6, 3, 1.3);
-  for (let u = 8.5; u + 3 < last; u += 3) {
+  for (let u = 8.5; u + 3 < last - ENTRANCE_ROOM; u += 3) {
     if (!isOpen(u + 1.5, 3.4)) continue;
     const { x, z } = facade.ground(u + 1.5, 3);
     const ground = getElevationAt(x, z) - facade.baseY;
@@ -136,12 +145,12 @@ function addEntranceFront(context: WallContext): void {
   const { batches, facade, height } = context;
   const { windows, plaster, concrete, paint } = batches;
   const middle = facade.length / 2;
-  const glass = (u0: number, u1: number, y0: number, y1: number): void => addCell(batches, facade, u0, u1, y0, y1, GLASS_CELL, 0.06);
+  const glass = (u0: number, u1: number, y0: number, y1: number): void => addCell(batches, facade, u0, u1, y0, y1, GLASS_CELL, 0.06, onFloor(ROOMS.hall, 0.25), [0, facade.length]);
   const bay = (facade.length - 1) / 4;
   for (let i = 0; i < 4; i++) {
     const u = 0.5 + i * bay;
     glass(u + 0.06, u + bay - 0.06, 4.3, height - 0.35);
-    if (i === 1 || i === 2) addCell(batches, facade, u + 0.06, u + bay - 0.06, 0, 2.75, WHITE_DOOR_CELL, 0.06);
+    if (i === 1 || i === 2) addCell(batches, facade, u + 0.06, u + bay - 0.06, 0, 2.75, WHITE_DOOR_CELL, 0.06, onFloor(ROOMS.hall, 0), [0, facade.length]);
     else glass(u + 0.06, u + bay - 0.06, 0.25, 2.75);
     facade.box(plaster, u - 0.08, u + 0.08, 0, height - 0.3, 0, 0.12, context.trim);
   }
@@ -193,14 +202,23 @@ function addSteelStair({ batches, facade, solids, getElevationAt }: WallContext,
     addBeam(paint, at(0, 1, out), at(1, 1, out), 0.05, 0.05, IRON);
     for (let i = 0; i <= 4; i++) addBeam(paint, at(i / 4, 0, out), at(i / 4, 1, out), 0.04, 0.04, IRON, false);
   }
-  for (let i = 1; i < 18; i++) addBeam(paint, at(i / 18, 0, 0.2), at(i / 18, 0, 1.2), 0.26, 0.04, IRON);
+  const tread = (start - end) / STAIR_TREADS;
+  for (let i = 1; i < STAIR_TREADS; i++) {
+    const t = i / STAIR_TREADS;
+    const u = start - tread * i;
+    addBeam(paint, at(t, 0, 0.2), at(t, 0, 1.2), 0.26, 0.04, IRON);
+    solids.addPlatform(facade.footprint(u - tread / 2, u + tread / 2, 0, 1.25), facade.baseY + deck + (ground - deck) * t + 0.02);
+  }
+  solids.addPlatform(facade.footprint(start - tread / 2, center + 1, 0, 1.3), facade.baseY + deck);
   addBeam(paint, facade.point(center - 1, deck + 1, 1.25), facade.point(center + 1, deck + 1, 1.25), 0.05, 0.05, IRON);
+  addBeam(paint, facade.point(center + 0.95, deck + 1, 1.25), facade.point(center + 0.95, deck + 1, 0.06), 0.05, 0.05, IRON);
+  addBeam(paint, facade.point(center + 0.95, deck, 0.1), facade.point(center + 0.95, deck + 1, 0.1), 0.05, 0.05, IRON);
   for (const u of [center - 0.95, center + 0.95]) {
     addBeam(paint, facade.point(u, ground - 0.3, 1.22), facade.point(u, deck + 1, 1.22), 0.08, 0.08, IRON);
     solids.addPost(facade.ground(u, 1.22), 0.05);
   }
-  const low = start + (end - start) * 0.35;
-  solids.addRing(facade.footprint(Math.min(low, end), Math.max(low, end), 0, 1.25));
+  solids.addWall(facade.ground(end, 1.22), facade.ground(center + 1, 1.22), 0.02);
+  solids.addWall(facade.ground(center + 1, 1.22), facade.ground(center + 1, 0), 0.02);
 }
 
 function addRibbons({ batches, facade, height, floors, seed, trim, isOpen }: WallContext): void {
@@ -214,7 +232,7 @@ function addRibbons({ batches, facade, height, floors, seed, trim, isOpen }: Wal
       const u = 0.5 + bay * step;
       if (!isOpen(u + step / 2, 0.4)) continue;
       const cell = RIBBON_CELLS[Math.floor(randomFrom(seed, floor * 40 + bay) * 4)]!;
-      addCell(batches, facade, u + 0.05, u + step - 0.05, base, base + 1.8, cell, 0.05);
+      addCell(batches, facade, u + 0.05, u + step - 0.05, base, base + 1.8, cell, 0.05, ROOMS.classroom);
     }
   }
 }
@@ -222,11 +240,13 @@ function addRibbons({ batches, facade, height, floors, seed, trim, isOpen }: Wal
 export function layoutLandmarkWall(kind: WallKind, context: WallContext): void {
   const { batches, facade } = context;
   if (kind === "classes") addClasses(context);
+  else if (kind === "canteen") addClasses(context, { room: ROOMS.canteen });
+  else if (kind === "toilet") addClasses(context, { room: ROOMS.toilet });
   else if (kind === "court") addCourtFront(context);
   else if (kind === "yard") addYardFront(context);
   else if (kind === "entrance") addEntranceFront(context);
   else if (kind === "mural") addMural(context);
   else if (kind === "panels") addPanels(context);
   else if (kind === "ribbon") addRibbons(context);
-  else if (kind === "booth") addCell(batches, facade, 0.25, facade.length - 0.25, 0.9, 2.3, GLASS_CELL, 0.04);
+  else if (kind === "booth") addCell(batches, facade, 0.25, facade.length - 0.25, 0.9, 2.3, GLASS_CELL, 0.04, ROOMS.store);
 }

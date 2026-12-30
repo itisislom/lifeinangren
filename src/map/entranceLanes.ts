@@ -1,5 +1,5 @@
 import type { RoadData, ScenePoint } from "../types";
-import { distanceToLine } from "./roadGeometry";
+import { distanceToLine, nearestOnLine } from "./roadGeometry";
 
 export interface Entrance {
   readonly door: ScenePoint;
@@ -15,8 +15,9 @@ export function entranceLane({ door, out }: Entrance, roads: readonly RoadData[]
   const at = (distance: number): ScenePoint => ({ x: door.x + out.x * distance, z: door.z + out.z * distance });
   for (let distance = START + STEP; distance <= REACH; distance += STEP) {
     const point = at(distance);
-    if (roads.every((road) => distanceToLine(point, road.points) > road.width / 2)) continue;
-    return { id: "drawn/entrance", highway: "path", width: WIDTH, points: [at(START), point] };
+    const road = roads.find(({ points, width }) => distanceToLine(point, points) <= width / 2);
+    if (!road) continue;
+    return { id: "drawn/entrance", highway: "path", width: WIDTH, points: [at(START), point, nearestOnLine(point, road.points)] };
   }
   return null;
 }
