@@ -1,0 +1,26 @@
+{
+  "name": "life-in-angren",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
+    "build": "vite build",
+    "deploy": "npm run typecheck && npm run build && wrangler deploy",
+    "data:map": "tsx scripts/fetchMap.ts",
+    "data:elevation": "tsx scripts/fetchElevation.ts",
+    "data:horizon": "tsx scripts/fetchHorizon.ts"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.4",
+    "@types/three": "^0.188.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}

@@ -1,0 +1,47 @@
+import * as THREE from "three";
+import { ContactShading } from "./ContactShading";
+import { Environment } from "./Environment";
+import { installPhotoTone } from "./photoTone";
+import type { SkyTextures } from "./skyTextures";
+
+const CAMERA_FOV = 65;
+const CAMERA_NEAR = 0.2;
+const CAMERA_FAR = 2500;
+const MAX_PIXEL_RATIO = 2;
+const EXPOSURE = 0.72;
+
+export class SceneManager {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, CAMERA_NEAR, CAMERA_FAR);
+  readonly renderer = new THREE.WebGLRenderer({ antialias: false });
+  private readonly environment: Environment;
+  private readonly shading = new ContactShading(this.renderer);
+
+  constructor(container: HTMLElement, sky: SkyTextures) {
+    this.renderer.toneMapping = installPhotoTone();
+    this.renderer.toneMappingExposure = EXPOSURE;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.environment = new Environment(this.scene, this.renderer, sky);
+
+    container.appendChild(this.renderer.domElement);
+    window.addEventListener("resize", this.resize);
+    this.resize();
+  }
+
+  render(shadowFocus: THREE.Vector3 = this.camera.position): void {
+    this.environment.follow(shadowFocus);
+    this.shading.render(this.scene, this.camera);
+  }
+
+  private readonly resize = (): void => {
+    const width = window.innerWidth;
+    const height = Math.max(window.innerHeight, 1);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    this.renderer.setSize(width, height);
+    const { width: pixelWidth, height: pixelHeight } = this.renderer.domElement;
+    this.shading.setSize(pixelWidth, pixelHeight);
+  };
+}

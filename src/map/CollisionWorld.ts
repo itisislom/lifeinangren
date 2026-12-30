@@ -1,0 +1,118 @@
+import type { ScenePoint } from "../types";
+import { isInsideRing } from "./ringGeometry";
+
+interface Wall {
+  readonly ax: number;
+  readonly az: number;
+  readonly dx: number;
+  readonly dz: number;
+  readonly lengthSquared: number;
+  readonly radius: number;
+}
+
+interface Platform {
+  readonly ring: readonly ScenePoint[];
+  readonly top: number;
+}
+
+interface Cell {
+  readonly walls: Wall[];
+  readonly platforms: Platform[];
+}
+
+const CELL_SIZE = 6;
+const REACH = 1;
+const ROW = 4096;
+const PASSES = 4;
+
+function cellIndex(value: number): number {
+  return Math.floor(value / CELL_SIZE) + ROW / 2;
+}
+
+export class CollisionWorld {
+  private readonly cells = new Map<number, Cell>();
+
+  addWall(a: ScenePoint, b: ScenePoint, radius = 0): void {
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const wall = { ax: a.x, az: a.z, dx, dz, lengthSquared: dx * dx + dz * dz, radius };
+    const margin = radius + REACH;
+    const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / CELL_SIZE));
+    const touched = new Set<Cell>();
+    for (let i = 0; i < pieces; i++) {
+      const x0 = a.x + (dx * i) / pieces;
+      const x1 = a.x + (dx * (i + 1)) / pieces;
+      const z0 = a.z + (dz * i) / pieces;
+      const z1 = a.z + (dz * (i + 1)) / pieces;
+      this.visit(Math.min(x0, x1) - margin, Math.max(x0, x1) + margin, Math.min(z0, z1) - margin, Math.max(z0, z1) + margin, touched);
+    }
+    for (const cell of touched) cell.walls.push(wall);
+  }
+
+  addRing(ring: readonly ScenePoint[]): void {
+    ring.forEach((point, i) => this.addWall(point, ring[(i + 1) % ring.length]!));
+  }
+
+  addPost(point: ScenePoint, radius: number): void {
+    this.addWall(point, point, radius);
+  }
+
+  addPlatform(ring: readonly ScenePoint[], top: number): void {
+    const xs = ring.map((p) => p.x);
+    const zs = ring.map((p) => p.z);
+    const touched = new Set<Cell>();
+    this.visit(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), touched);
+    for (const cell of touched) cell.platforms.push({ ring, top });
+  }
+
+  groundAt(point: ScenePoint, terrain: number): number {
+    const cell = this.cellAt(point);
+    let ground = terrain;
+    if (cell) for (const { ring, top } of cell.platforms) if (top > ground && isInsideRing(point, ring)) ground = top;
+    return ground;
+  }
+
+  pushOut(point: { x: number; z: number }, bodyRadius: number): void {
+    for (let pass = 0; pass < PASSES; pass++) {
+      const cell = this.cellAt(point);
+      if (!cell) return;
+      let isTouching = false;
+      for (const { ax, az, dx, dz, lengthSquared, radius } of cell.walls) {
+        const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - ax) * dx + (point.z - az) * dz) / lengthSquared));
+        const awayX = point.x - ax - dx * t;
+        const awayZ = point.z - az - dz * t;
+        const distance = Math.hypot(awayX, awayZ);
+        const wanted = bodyRadius + radius;
+        if (distance >= wanted || distance === 0) continue;
+        point.x += (awayX / distance) * (wanted - distance);
+        point.z += (awayZ / distance) * (wanted - distance);
+        isTouching = true;
+      }
+      if (!isTouching) return;
+    }
+  }
+
+  isBlocked(point: ScenePoint, bodyRadius: number): boolean {
+    const cell = this.cellAt(point);
+    if (!cell) return false;
+    return cell.walls.some(({ ax, az, dx, dz, lengthSquared, radius }) => {
+      const t = lengthSquared === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - ax) * dx + (point.z - az) * dz) / lengthSquared));
+      return Math.hypot(point.x - ax - dx * t, point.z - az - dz * t) < bodyRadius + radius - 0.01;
+    });
+  }
+
+  private cellAt({ x, z }: ScenePoint): Cell | undefined {
+    return this.cells.get(cellIndex(x) * ROW + cellIndex(z));
+  }
+
+  private visit(minX: number, maxX: number, minZ: number, maxZ: number, touched: Set<Cell>): void {
+    for (let ix = cellIndex(minX); ix <= cellIndex(maxX); ix++) {
+      for (let iz = cellIndex(minZ); iz <= cellIndex(maxZ); iz++) {
+        const key = ix * ROW + iz;
+        let cell = this.cells.get(key);
+        if (!cell) this.cells.set(key, (cell = { walls: [], platforms: [] }));
+        touched.add(cell);
+      }
+    }
+  }
+}
