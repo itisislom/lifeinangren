@@ -5,7 +5,7 @@ import { bakeFarViews } from "./farViews";
 import { createLeaves, createTrunk } from "./treeGeometry";
 import { TREE_KINDS, type TreeName } from "./treeKinds";
 import { addDistanceFade, type FadeRange, scaleRange } from "./distanceFade";
-import type { PlacedTree } from "./treePlacement";
+import type { PlacedTree } from "./treeSpots";
 
 type ElevationFn = (x: number, z: number) => number;
 

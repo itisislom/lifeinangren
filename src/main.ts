@@ -11,6 +11,7 @@ import { MapManager } from "./map/MapManager";
 import { FlyController } from "./player/FlyController";
 import { HeadBob, type HeadSway } from "./player/HeadBob";
 import { WalkController } from "./player/WalkController";
+import { CoordinatePanel } from "./ui/CoordinatePanel";
 
 const DRIVER_LOOK: LookLimits = {
   yaw: 2.5,
@@ -36,11 +37,13 @@ async function start(): Promise<void> {
   const headBob = new HeadBob();
   const pilot = new FlyController(ground);
   const shadowFocus = camera.position.clone();
+  const coordinates = new CoordinatePanel(document.body, ground.getElevationAt);
   let isFlying = false;
   const input = new Input({
     KeyF: () => {
       if (!isFlying) ride?.toggle(camera.position, cameraController);
     },
+    KeyK: () => coordinates.toggle(),
     KeyN: () => {
       if (ride?.isActive) return;
       isFlying = !isFlying;
@@ -49,6 +52,33 @@ async function start(): Promise<void> {
     },
   });
   const sway: HeadSway = { up: 0, side: 0, roll: 0, pitch: 0 };
+  const drawWorld = (alpha: number): void => {
+    const isRiding = ride?.isActive === true;
+    const isCarMoving = ride !== null && (isRiding || !ride.car.isResting);
+    ride?.render(alpha, camera, cameraController);
+    sceneManager.setCabinView(isRiding);
+    if (isRiding) {
+      map.update(camera.position);
+      sceneManager.render(camera.position, true);
+      return;
+    }
+    if (isFlying) {
+      pilot.writePosition(alpha, camera.position);
+      cameraController.setSway(0, 0);
+      map.update(camera.position);
+      shadowFocus.copy(camera.position).setY(ground.getElevationAt(camera.position.x, camera.position.z));
+      sceneManager.render(shadowFocus, isCarMoving);
+      return;
+    }
+    player.writeEyePosition(alpha, camera.position);
+    headBob.read(alpha, sway);
+    camera.position.x += Math.cos(cameraController.yaw) * sway.side;
+    camera.position.y += sway.up;
+    camera.position.z -= Math.sin(cameraController.yaw) * sway.side;
+    cameraController.setSway(sway.pitch, sway.roll);
+    map.update(camera.position);
+    sceneManager.render(camera.position, isCarMoving);
+  };
   const loop = new GameLoop(
     (dt) => {
       if (isFlying) {
@@ -62,32 +92,10 @@ async function start(): Promise<void> {
       headBob.step(dt, player.speed, player.sideSpeed);
     },
     (alpha) => {
-      const isRiding = ride?.isActive === true;
-      const isCarMoving = ride !== null && (isRiding || !ride.car.isResting);
-      ride?.render(alpha, camera, cameraController);
-      sceneManager.setCabinView(isRiding);
-      if (isRiding) {
-        map.update(camera.position);
-        sceneManager.render(camera.position, true);
-        return;
-      }
-      if (isFlying) {
-        pilot.writePosition(alpha, camera.position);
-        cameraController.setSway(0, 0);
-        map.update(camera.position);
-        shadowFocus.copy(camera.position).setY(ground.getElevationAt(camera.position.x, camera.position.z));
-        sceneManager.render(shadowFocus, isCarMoving);
-        return;
-      }
-      player.writeEyePosition(alpha, camera.position);
-      headBob.read(alpha, sway);
-      camera.position.x += Math.cos(cameraController.yaw) * sway.side;
-      camera.position.y += sway.up;
-      camera.position.z -= Math.sin(cameraController.yaw) * sway.side;
-      cameraController.setSway(sway.pitch, sway.roll);
-      map.update(camera.position);
-      sceneManager.render(camera.position, isCarMoving);
+      drawWorld(alpha);
+      coordinates.update(camera);
     },
+    (frameTime) => sceneManager.keepPace(frameTime),
   );
   loop.start();
 

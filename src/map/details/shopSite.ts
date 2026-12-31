@@ -45,7 +45,7 @@ export function openShop(
   getElevationAt: ElevationFn,
   lift = FLOOR_LIFT,
 ): ShopSite {
-  const { at, size: [length, depth] } = spot;
+  const { at, size: [length, depth], frontReach = FRONT_REACH } = spot;
   const corner = shopPlan(spot, site.roads);
   const [a, b, d, e] = [
     corner(-length / 2, depth / 2),
@@ -57,8 +57,8 @@ export function openShop(
   const heights = ring.map((p) => getElevationAt(p.x, p.z));
   const floor = Math.max(...heights) + lift;
   site.addShape(ring);
-  for (let u = -length / 2; u <= length / 2; u += FRONT_REACH) {
-    site.addSpot(corner(u, depth / 2 + FRONT_REACH), FRONT_REACH);
+  for (let u = -length / 2; u <= length / 2; u += frontReach) {
+    site.addSpot(corner(u, depth / 2 + frontReach), frontReach);
   }
   return {
     batches: chunks.at(at.x, at.z),

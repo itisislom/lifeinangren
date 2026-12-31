@@ -34,9 +34,13 @@ const CHANGES: readonly RoadChange[] = [
   { road: "way/1258476445", near: [116.9, 75.5], points: [[113.9, 73.9]] },
   { road: "way/1258476445", near: [114.7, 85.9], points: [[112.4, 85]] },
   { road: "way/1258476447", near: [96.9, 110.8], points: [[94.2, 112.3]] },
-  { road: "way/1584562975", near: [395.6, -22.4], points: [[395.8, -23.6]] },
-  { road: "way/1584562975", near: [396.1, -28.2], points: [[397, -26.8]] },
-  { road: "way/1584562975", near: [388.7, -37.6], points: [[394.25, -31.56]] },
+  { road: "way/1584562975", near: [381.9, -33], points: [[381.9, -33]] },
+  { road: "way/1584562975", near: [385.9, -28.5], points: [] },
+  { road: "way/1584562975", near: [389, -24.6], points: [] },
+  { road: "way/1584562975", near: [393, -23], points: [] },
+  { road: "way/1584562975", near: [396, -23.8], points: [] },
+  { road: "way/1584562975", near: [396.1, -28.2], points: [] },
+  { road: "way/1584562975", near: [388.7, -37.6], points: [] },
 ];
 
 export function applyRoadChanges(roads: readonly RoadData[]): RoadData[] {

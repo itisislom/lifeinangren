@@ -82,7 +82,8 @@ export function addGarages(
   getElevationAt: ElevationFn,
 ): number {
   let count = 0;
-  rows.forEach(({ from, to, depth, doubled }, rowIndex) => {
+  const movedRings: ScenePoint[][] = [];
+  rows.forEach(({ from, to, depth, doubled, moved }, rowIndex) => {
     const dx = to[0] - from[0];
     const dz = to[1] - from[1];
     const length = Math.hypot(dx, dz);
@@ -100,17 +101,20 @@ export function addGarages(
       const face = doubled ? unitDepth : unitDepth / 2;
       for (let i = 0; i < units; i++) {
         const middle = (i + 0.5) * step;
-        const center = at(middle, doubled ? (sideSign * unitDepth) / 2 : 0);
+        const shift = moved?.unit === i ? moved.out : 0;
+        const center = at(middle, (doubled ? (sideSign * unitDepth) / 2 : 0) + shift);
         if (!site.isClearOfRoads(center, unitDepth / 2 + ROAD_MARGIN) || !site.isClearOfShapes(center, 2)) continue;
-        const left = at(i * step, face * sideSign);
-        const right = at((i + 1) * step, face * sideSign);
+        const left = at(i * step, face * sideSign + shift);
+        const right = at((i + 1) * step, face * sideSign + shift);
         const innerOut = doubled ? 0 : -unitDepth / 2;
-        const backLeft = at(i * step, innerOut * sideSign);
-        const backRight = at((i + 1) * step, innerOut * sideSign);
+        const backLeft = at(i * step, innerOut * sideSign + shift);
+        const backRight = at((i + 1) * step, innerOut * sideSign + shift);
         const grounds = [left, right, backLeft, backRight].map((p) => getElevationAt(p.x, p.z));
         const floor = Math.max(grounds[0]!, grounds[1]!) + 0.06;
         const bottom = Math.min(...grounds) - 0.4 - floor;
-        site.solids.addRing([left, right, backRight, backLeft]);
+        const ring = [left, right, backRight, backLeft];
+        site.solids.addRing(ring);
+        if (shift !== 0) movedRings.push(ring);
         const seed = rowIndex * 1000 + i + (sideSign === 1 ? 0 : 500);
         const [start, end, backStart, backEnd] =
           sideSign === 1 ? [right, left, backLeft, backRight] : [left, right, backRight, backLeft];
@@ -126,6 +130,7 @@ export function addGarages(
       }
     }
   });
+  for (const ring of movedRings) site.addShape(ring);
   return count;
 }
 

@@ -6,9 +6,9 @@ import { applyBuildingChanges } from "./buildingChanges";
 import { REPLACED_FOOTPRINTS } from "./buildings/landmarkPlans";
 import { ChunkedBatches } from "./ChunkedBatches";
 import { courtRing } from "./details/court";
-import { ADD_MARKET, COURT, DIRT_FIELDS, PEPSI_MARKETS } from "./details/layout";
+import { ADD_MARKET, BEIGE_SHOP, COURT, DIRT_FIELDS, PEPSI_MARKETS } from "./details/layout";
 import { MEDIANS, medianRing } from "./details/median";
-import { EXTRA_PATHS, PAVED_AREAS } from "./details/pavedAreas";
+import { EXTRA_PATHS, PAVED_AREAS, PEBBLES } from "./details/pavedAreas";
 import { shopTerrace } from "./details/shopSite";
 import { addSurroundings } from "./details/surroundings";
 import { YARD_ROADS } from "./details/yardRoads";
@@ -30,7 +30,7 @@ import { SiteIndex } from "./SiteIndex";
 import { buildTerraces } from "./terraces";
 import { buildTerrain } from "./terrainBuilder";
 import { TreeField } from "./trees/TreeField";
-import { TreePlanter } from "./trees/treePlacement";
+import { fitTrees, loadTrees } from "./trees/treeSpots";
 import { setWindTime } from "./wind";
 
 const MAP_PATH = "data/angren.geojson";
@@ -65,10 +65,11 @@ export class MapManager {
   ) {}
 
   static async load(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Promise<MapManager> {
-    const [heightField, geoJson, horizon, materials] = await Promise.all([
+    const [heightField, geoJson, horizon, planted, materials] = await Promise.all([
       loadHeightField(),
       loadJson(MAP_PATH),
       loadHorizon(),
+      loadTrees(),
       loadMaterials(DIRT_FIELDS),
     ]);
     const { roads: mapped, paths, buildings: footprints } = parseGeoJson(geoJson);
@@ -76,7 +77,7 @@ export class MapManager {
     const roads = [...streets, ...YARD_ROADS];
     const areas = PAVED_AREAS.map((line) => line.map(([x, z]) => ({ x, z })));
     const { grid, terraces, getElevationAt, getTerrainAt } = heightField;
-    terraces.push(...[ADD_MARKET, ...PEPSI_MARKETS].map((shop) => shopTerrace(shop, roads, getTerrainAt)));
+    terraces.push(...[ADD_MARKET, BEIGE_SHOP, ...PEPSI_MARKETS].map((shop) => shopTerrace(shop, roads, getTerrainAt)));
     const buildings = applyBuildingChanges(footprints.filter((building) => !REPLACED_FOOTPRINTS.has(building.id)));
     const site = new SiteIndex(roads, [...paths, ...EXTRA_PATHS], buildings);
     for (const area of areas) site.addPaved(area);
@@ -92,7 +93,7 @@ export class MapManager {
     for (const { outline } of corners) site.addPaved(outline);
     const objects = addSurroundings(chunks, site, corners, getElevationAt);
     const trees = new TreeField(
-      new TreePlanter(site, DIRT_FIELDS).plantAll(buildings),
+      fitTrees(planted, site),
       materials.bark,
       materials.createBark,
       renderer,
@@ -104,7 +105,8 @@ export class MapManager {
       buildTerrain(grid, materials.terrain),
       ...buildTerraces(terraces, getTerrainAt, materials.terrain),
       ...buildAreas(areas, getElevationAt, { name: "areas", lift: AREA_LIFT, material: materials.path }),
-      ...buildRoads(site.paths, getElevationAt, { name: "paths", lift: PATH_LIFT, material: materials.path }),
+      ...buildRoads(site.paths.filter(({ highway }) => highway !== PEBBLES), getElevationAt, { name: "paths", lift: PATH_LIFT, material: materials.path }),
+      ...buildRoads(site.paths.filter(({ highway }) => highway === PEBBLES), getElevationAt, { name: "pebbles", lift: PATH_LIFT, material: materials.pebbles }),
       ...buildRoads(roads, getElevationAt, { name: "roads", lift: ROAD_LIFT, material: materials.road }, outlines),
       ...buildRoadMarkings(roads, getElevationAt, materials.marking, new THREE.Color(1, 1, 1)),
       ...chunks.build(materials),

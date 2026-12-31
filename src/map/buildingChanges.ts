@@ -2,7 +2,7 @@ import type { BuildingData, ScenePoint } from "../types";
 import { streetPoint } from "./streetGrid";
 
 const SHIFTS: Readonly<Record<string, ScenePoint>> = {
-  "way/211480654": streetPoint(-5, 0),
+  "way/211480654": streetPoint(-19, 0),
 };
 
 export function applyBuildingChanges(buildings: readonly BuildingData[]): BuildingData[] {

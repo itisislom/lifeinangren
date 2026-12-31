@@ -3,8 +3,9 @@ import { randomFrom } from "../buildings/buildingStyles";
 import type { Facade } from "../buildings/Facade";
 import { addAircon, addCell } from "../buildings/facadeParts";
 import {
-  BLUE_SHOP_DOOR_CELL, PEPSI_SIGN_UVS, POSTER_CELL, SHELVES_CELL, SHOPFRONT_CELL, SHOP_DOOR_CELL,
+  BLUE_SHOP_DOOR_CELL, SHELVES_CELL, SHOPFRONT_CELL, SHOP_DOOR_CELL,
 } from "../buildings/windowAtlas";
+import { signSpot } from "../buildings/signSheet";
 import type { ChunkedBatches, SiteBatches } from "../ChunkedBatches";
 import type { Uv, Vec3 } from "../MeshBatch";
 import { onFloor, ROOMS } from "../rooms/roomKinds";
@@ -25,9 +26,25 @@ const CANVAS = new THREE.Color(0xe4ddcf);
 const CRATES = [0xb8392f, 0x2f66b0, 0xd39a35, 0x4b8c4f, 0x7a4a34].map((hex) => new THREE.Color(hex));
 const BAND = { height: 0.95, out: 0.32 } as const;
 const CLOTH_CELLS = 5;
+const SIGN = { width: 2048, height: 212 } as const;
+const POSTER_SHAPE = 616 / 800;
+const POSTER = signSpot(0, 224, 616, 800);
+
+function addSign({ signs }: SiteBatches, wall: Facade, u0: number, u1: number, y0: number, y1: number, out: number): void {
+  const shown = Math.min(1, ((u1 - u0) / (y1 - y0)) * (SIGN.height / SIGN.width));
+  wall.panel(signs, u0, u1, y0, y1, out, CLEAR, signSpot((SIGN.width * (1 - shown)) / 2, 0, SIGN.width * shown, SIGN.height));
+}
+
+function addPosters({ signs }: SiteBatches, wall: Facade, u0: number, u1: number, y0: number, y1: number, out: number): void {
+  const count = Math.max(1, Math.round((u1 - u0) / (y1 - y0) / POSTER_SHAPE));
+  const step = (u1 - u0) / count;
+  for (let i = 0; i < count; i++) {
+    wall.panel(signs, u0 + i * step, u0 + (i + 1) * step, y0, y1, out, CLEAR, POSTER);
+  }
+}
 
 function addSignBand({ batches, front, right, back, left }: ShopSite, height: number): void {
-  const { paint, windows, concrete } = batches;
+  const { paint, concrete } = batches;
   const { out } = BAND;
   const top = height + BAND.height;
   for (const wall of [front, right, back, left]) {
@@ -38,7 +55,7 @@ function addSignBand({ batches, front, right, back, left }: ShopSite, height: nu
   for (const [wall, wanted] of bands) {
     const width = Math.min(wanted, wall.length + out);
     const middle = wall.length / 2;
-    wall.panel(windows, middle - width / 2, middle + width / 2, height + 0.02, top - 0.08, out + 0.025, CLEAR, PEPSI_SIGN_UVS);
+    addSign(batches, wall, middle - width / 2, middle + width / 2, height + 0.02, top - 0.08, out + 0.025);
   }
   const depth = left.length;
   front.shelf(concrete, -out, front.length + out, top - 0.12, -depth - out, out, 1, ROOF);
@@ -78,12 +95,12 @@ function addOpenMarket(shop: ShopSite, { size: [length, depth, height] }: ShopSp
   front.panel(plaster, 0, split, 0, height, 0, WHITE);
   front.side(plaster, split, 0, height, inner, 0, 1, WHITE);
   front.panel(plaster, split, length, 0, height, inner, WHITE);
-  addCell(batches, front, 0.25, 1.35, 0.7, height - 0.15, POSTER_CELL, 0.03);
+  addPosters(batches, front, 0.25, 1.35, 0.7, height - 0.15, 0.03);
   addCell(batches, front, 1.5, 2.75, 0, 2.25, SHOP_DOOR_CELL, 0.03, onFloor(ROOMS.shop, 0), [0, split]);
   addCell(batches, front, 2.9, split - 0.15, 0.7, height - 0.15, SHOPFRONT_CELL, 0.03, onFloor(ROOMS.shop, 0.7), [0, split]);
   front.box(paint, 0.1, 1.42, 0, 0.62, 0, 0.05, BLUE);
   front.box(paint, 2.85, split - 0.05, 0, 0.62, 0, 0.05, BLUE);
-  addCell(batches, left, 0.6, depth - 0.6, 0.7, 2.3, POSTER_CELL, 0.03);
+  addPosters(batches, left, 0.6, depth - 0.6, 0.7, 2.3, 0.03);
   const shelf = front.shifted(inner);
   for (let u = split + 0.2; u + 1.9 < length; u += 2) addCell(batches, shelf, u, u + 1.9, 0.05, 2.2, SHELVES_CELL, 0.04);
 
@@ -117,7 +134,7 @@ function addOpenMarket(shop: ShopSite, { size: [length, depth, height] }: ShopSp
 
 function addClosedMarket(shop: ShopSite, { size: [length, depth, height] }: ShopSpot, site: SiteIndex): void {
   const { batches, front, right, back, left, bottom, ring } = shop;
-  const { paint, concrete, windows } = batches;
+  const { paint, concrete } = batches;
   site.solids.addRing(ring);
   for (const wall of [front, right, back, left]) {
     wall.panel(paint, 0, wall.length, 0.3, height, 0, wall === front ? BLUE : DEEP_BLUE);
@@ -129,12 +146,14 @@ function addClosedMarket(shop: ShopSite, { size: [length, depth, height] }: Shop
     const parts = Math.max(1, Math.round((u1 - u0) / 1.5));
     const step = (u1 - u0) / parts;
     for (let i = 0; i < parts; i++) {
-      addCell(batches, front, u0 + i * step + 0.03, u0 + (i + 1) * step - 0.03, 0.5, 2.37, i % 2 ? SHOPFRONT_CELL : POSTER_CELL, 0.07, i % 2 ? onFloor(ROOMS.market, 0.5) : undefined, [0, length]);
+      const [a, b] = [u0 + i * step + 0.03, u0 + (i + 1) * step - 0.03];
+      if (i % 2) addCell(batches, front, a, b, 0.5, 2.37, SHOPFRONT_CELL, 0.07, onFloor(ROOMS.market, 0.5), [0, length]);
+      else addPosters(batches, front, a, b, 0.5, 2.37, 0.07);
     }
   }
   addCell(batches, front, 4.15, 5.45, 0, 2.3, BLUE_SHOP_DOOR_CELL, 0.09, onFloor(ROOMS.market, 0), [0, length]);
   for (const [u0, u1] of [[1, 5.4], [8.6, 13]] as const) {
-    front.panel(windows, u0, u1, 2.52, 3.02, 0.03, CLEAR, PEPSI_SIGN_UVS);
+    addSign(batches, front, u0, u1, 2.52, 3.02, 0.03);
   }
   for (const u of [0.25, 8.1, length - 0.25]) front.box(paint, u - 0.22, u + 0.22, 0.3, height, 0, 0.14, DEEP_BLUE);
   front.box(concrete, 3.4, 6.2, bottom - 0.2, 0, 0.06, 1.3, FLOOR);

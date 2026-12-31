@@ -43,12 +43,12 @@ export class Environment {
     { sky, light }: SkyTextures,
   ) {
     renderer.shadowMap.autoUpdate = false;
-    installSunShadow();
     this.sunDirection = new THREE.Vector3().setFromSphericalCoords(
       1,
       THREE.MathUtils.degToRad(90 - SUN_ELEVATION),
       THREE.MathUtils.degToRad(180 - SUN_AZIMUTH),
     );
+    installSunShadow(this.sunDirection);
     this.shadowRight.crossVectors(THREE.Object3D.DEFAULT_UP, this.sunDirection).normalize();
     this.shadowUp.crossVectors(this.sunDirection, this.shadowRight);
 

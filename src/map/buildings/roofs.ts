@@ -59,9 +59,9 @@ function addFlatRoof(batches: SiteBatches, block: RoofBlock, spec: RoofSpec): vo
   const step = roof.length / block.sections;
   for (let s = 0; s < block.sections; s++) {
     const u = (s + 0.46) * step;
-    roof.box(batches.concrete, u - 1.9, u + 1.9, height, height + (isTower ? 3 : 1.9), -8.6, -5.2, HATCH);
-    backPanel(batches.concrete, roof, u - 1.9, u + 1.9, height, height + (isTower ? 3 : 1.9), -8.6, HATCH);
-    if (!isTower) continue;
+    const cabin = height + (isTower ? 3 : 2.75);
+    roof.box(batches.concrete, u - 1.9, u + 1.9, height, cabin, -8.6, -5.2, HATCH);
+    backPanel(batches.concrete, roof, u - 1.9, u + 1.9, height, cabin, -8.6, HATCH);
     for (const [near, far] of [[-5.2, -8.6], [-8.6, -5.2]] as const) addRoofExit(batches, roof, near < far ? u - 1.9 : u + 1.9, near, far, height);
   }
 }

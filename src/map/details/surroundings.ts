@@ -15,6 +15,7 @@ import type { RoadCorner } from "../roadCorners";
 import { MEDIANS, addMedians } from "./median";
 import {
   ADD_MARKET,
+  BEIGE_SHOP,
   BUS_STOP,
   COURT,
   GARAGE_ROWS,
@@ -23,19 +24,25 @@ import {
   PEPSI_MARKETS,
   PLAYGROUNDS,
   SHEDS,
+  PULL_UP_BAR,
   STONE_BLOCKS,
+  SWINGS,
+  TIRE_BENCH,
+  TRASH_CORNER,
   TRASH_STATIONS,
 } from "./layout";
 import { PIPE_ROUTES } from "./pipeRoutes";
 import { addPipes } from "./pipes";
-import { addAddMarket } from "./addMarket";
+import { addMarket, MARKET_LOOKS } from "./addMarket";
 import { addBusStop } from "./busStop";
 import { addPepsiMarkets } from "./pepsiMarkets";
-import { addPlaygrounds } from "./playground";
+import { addPlaygrounds, addSwings } from "./playground";
+import { addPullUpBar } from "./pullUpBar";
 import { addPoles } from "./poles";
 import { addSheds } from "./sheds";
 import { addStoneBlocks } from "./stoneBlocks";
-import { addTrashStation } from "./trashStation";
+import { addTireBench } from "./tireBench";
+import { addTrashCorner, addTrashStation } from "./trashStation";
 
 type ElevationFn = (x: number, z: number) => number;
 
@@ -53,7 +60,8 @@ export function addSurroundings(
   for (const row of GARAGE_ROWS) site.addShape(garageRing(row));
   site.addShape(courtRing(COURT, 1.5));
   addCourtEquipment(chunks, COURT, site.solids, getElevationAt);
-  addAddMarket(chunks, ADD_MARKET, site, getElevationAt);
+  addMarket(chunks, ADD_MARKET, MARKET_LOOKS.maroon, site, getElevationAt);
+  addMarket(chunks, BEIGE_SHOP, MARKET_LOOKS.beige, site, getElevationAt);
   addPepsiMarkets(chunks, PEPSI_MARKETS, site, getElevationAt);
   addSheds(chunks, SHEDS, site, getElevationAt);
   for (const station of TRASH_STATIONS) addTrashStation(chunks, station, site, getElevationAt);
@@ -78,5 +86,9 @@ export function addSurroundings(
   }
   addPoles(chunks, site, getElevationAt);
   addPlaygrounds(chunks, PLAYGROUNDS, site, getElevationAt);
+  addSwings(chunks, SWINGS, site, getElevationAt);
+  addTireBench(chunks, TIRE_BENCH, site, getElevationAt);
+  addPullUpBar(chunks, PULL_UP_BAR, site, getElevationAt);
+  addTrashCorner(chunks, TRASH_CORNER, site, getElevationAt);
   return [buildCourtSurface(COURT, getElevationAt)];
 }

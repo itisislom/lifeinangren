@@ -6,6 +6,7 @@ import type { CollisionWorld } from "../CollisionWorld";
 import type { Vec3 } from "../MeshBatch";
 import { addBeam, addTube } from "../shapes";
 import type { SiteIndex } from "../SiteIndex";
+import type { PLAYGROUNDS, SwingSpot } from "./layout";
 
 type ElevationFn = (x: number, z: number) => number;
 
@@ -31,6 +32,11 @@ class Kit {
     private readonly solids: CollisionWorld,
     private readonly getElevationAt: ElevationFn,
   ) {}
+
+  leveled(): Kit {
+    const floor = this.getElevationAt(this.origin.x, this.origin.z);
+    return new Kit(this.batches, this.origin, this.angle, this.solids, () => floor);
+  }
 
   at(u: number, y: number, v: number): Vec3 {
     const c = Math.cos(this.angle);
@@ -58,29 +64,44 @@ class Kit {
   }
 }
 
-function addSwing(kit: Kit, color: THREE.Color): void {
-  for (const u of [-1.7, 1.7]) {
+interface SwingColors {
+  readonly legs: readonly [left: THREE.Color, right: THREE.Color];
+  readonly beam: THREE.Color;
+  readonly seats: readonly [first: THREE.Color, second: THREE.Color];
+}
+
+function addSwing(kit: Kit, { legs, beam, seats }: SwingColors): void {
+  for (const [u, color] of [[-1.7, legs[0]], [1.7, legs[1]]] as const) {
     kit.pipe([u, -0.2, -0.9], [u, 2.2, 0], color, 0.045);
     kit.pipe([u, -0.2, 0.9], [u, 2.2, 0], color, 0.045);
   }
-  kit.pipe([-1.8, 2.2, 0], [1.8, 2.2, 0], color, 0.045);
-  for (const u of [-0.8, 0.8]) {
+  kit.pipe([-1.8, 2.2, 0], [1.8, 2.2, 0], beam, 0.045);
+  for (const [u, seat] of [[-0.8, seats[0]], [0.8, seats[1]]] as const) {
     kit.pipe([u - 0.24, 2.2, 0], [u - 0.24, 0.5, 0.1], STEEL, 0.014);
     kit.pipe([u + 0.24, 2.2, 0], [u + 0.24, 0.5, 0.1], STEEL, 0.014);
-    kit.plank([u - 0.28, 0.5, 0.1], [u + 0.28, 0.5, 0.1], 0.24, 0.04, WOOD);
+    kit.plank([u - 0.28, 0.5, 0.1], [u + 0.28, 0.5, 0.1], 0.24, 0.04, seat);
   }
 }
 
+function plainSwing(color: THREE.Color): SwingColors {
+  return { legs: [color, color], beam: color, seats: [WOOD, WOOD] };
+}
+
 function addSlide(kit: Kit, frame: THREE.Color, chute: THREE.Color): void {
-  kit.plank([-0.5, 1.6, 0], [0.5, 1.6, 0], 1, 0.08, frame);
-  for (const [u, v] of [[-0.5, -0.45], [-0.5, 0.45], [0.5, -0.45], [0.5, 0.45]] as const) {
-    kit.pipe([u, -0.2, v], [u, 2.5, v], frame, 0.045);
-  }
-  kit.plank([0.5, 1.6, 0], [2.9, 0.35, 0], 0.62, 0.05, chute);
-  kit.plank([0.5, 1.72, -0.33], [2.9, 0.47, -0.33], 0.05, 0.22, chute);
-  kit.plank([0.5, 1.72, 0.33], [2.9, 0.47, 0.33], 0.05, 0.22, chute);
-  for (let i = 0; i < 5; i++) kit.pipe([-1.3 + i * 0.17, 0.2 + i * 0.32, -0.35], [-1.3 + i * 0.17, 0.2 + i * 0.32, 0.35], STEEL);
-  for (const v of [-0.35, 0.35]) kit.pipe([-1.45, -0.1, v], [-0.5, 1.65, v], frame);
+  const back = -1.3;
+  const front = -0.3;
+  kit.plank([back, 1.6, 0], [front, 1.6, 0], 1, 0.08, frame);
+  for (const u of [back, front]) for (const v of [-0.45, 0.45]) kit.pipe([u, -0.3, v], [u, 2.5, v], frame, 0.045);
+  for (const v of [-0.45, 0.45]) for (const y of [2, 2.45]) kit.pipe([back, y, v], [front, y, v], frame);
+  const slope = [[front, 1.62], [1.8, 0.22], [2.25, 0.03]] as const;
+  slope.slice(1).forEach(([u, y], i) => {
+    const [from, height] = slope[i]!;
+    kit.plank([from, height, 0], [u, y, 0], 0.62, 0.05, chute);
+    for (const v of [-0.33, 0.33]) kit.plank([from, height + 0.1, v], [u, y + 0.1, v], 0.05, 0.24, chute);
+  });
+  for (const v of [-0.28, 0.28]) kit.pipe([0.95, -0.3, v], [0.95, 0.75, v], frame);
+  for (let i = 0; i < 5; i++) kit.pipe([-2.1 + i * 0.17, 0.2 + i * 0.32, -0.35], [-2.1 + i * 0.17, 0.2 + i * 0.32, 0.35], STEEL);
+  for (const v of [-0.35, 0.35]) kit.pipe([-2.32, -0.2, v], [back, 1.65, v], frame);
 }
 
 function addArches(kit: Kit): void {
@@ -93,6 +114,7 @@ function addArches(kit: Kit): void {
     for (let i = 0; i < steps; i++) kit.pipe(rib(v, i), rib(v, i + 1), v < 0 ? BLUE : YELLOW);
   }
   for (let i = 1; i < steps; i++) kit.pipe(rib(-0.6, i), rib(0.6, i), RED);
+  for (const u of [-1.6, 1.6]) for (const v of [-0.6, 0.6]) kit.pipe([u, -0.3, v], [u, 0, v], v < 0 ? BLUE : YELLOW);
 }
 
 function addBench(kit: Kit, u: number, v: number, color: THREE.Color): void {
@@ -104,27 +126,57 @@ function addBench(kit: Kit, u: number, v: number, color: THREE.Color): void {
   }
 }
 
-function addGazebo(kit: Kit, sheet: THREE.Color, frame: THREE.Color): void {
+function addGazebo(site: Kit, sheet: THREE.Color, frame: THREE.Color): void {
+  const kit = site.leveled();
   const half = 1.7;
-  for (const u of [-half, half]) for (const v of [-half, half]) kit.pipe([u, -0.2, v], [u, 2.3, v], frame, 0.05);
-  const apex = kit.at(0, 3.1, 0);
+  const seat = 1.4;
+  const beam = 2.28;
+  const top = 3.1;
   const eave = half + 0.4;
+  for (const u of [-half, half]) {
+    for (const v of [-half, half]) {
+      kit.plank([u - 0.15, -0.2, v], [u + 0.15, -0.2, v], 0.3, 0.5, STEEL);
+      kit.pipe([u, -0.2, v], [u, beam + 0.06, v], frame, 0.055);
+      kit.plank([Math.sign(u) * (eave - 0.05), 2.18, Math.sign(v) * (eave - 0.05)], [0, top - 0.05, 0], 0.06, 0.08, WOOD);
+    }
+    kit.plank([u, beam, -half], [u, beam, half], 0.07, 0.1, WOOD);
+    kit.plank([-half, beam, u], [half, beam, u], 0.07, 0.1, WOOD);
+  }
   const rim = [kit.at(-eave, 2.2, eave), kit.at(eave, 2.2, eave), kit.at(eave, 2.2, -eave), kit.at(-eave, 2.2, -eave)];
   rim.forEach((corner, i) => {
-    kit.batches.metal.polygon([corner, rim[(i + 1) % 4]!, apex], [[0, 0], [eave * 2, 0], [eave, eave * 1.1]], sheet);
+    kit.batches.metal.polygon(
+      [corner, rim[(i + 1) % 4]!, kit.at(0, top, 0)],
+      [[0, 0], [eave * 2, 0], [eave, eave * 1.1]],
+      sheet,
+    );
   });
-  for (const v of [-half, half]) kit.plank([-half, 0.95, v], [half, 0.95, v], 0.04, 0.08, frame);
-  for (const v of [-half + 0.25, half - 0.25]) kit.plank([-half, 0.45, v], [half, 0.45, v], 0.36, 0.05, WOOD);
-  kit.plank([-0.8, 0.76, 0], [0.8, 0.76, 0], 0.7, 0.05, WOOD);
-  kit.pipe([0, -0.1, 0], [0, 0.75, 0], STEEL, 0.05);
+  for (const y of [0.72, 0.92]) {
+    for (const v of [-half, half]) kit.plank([-half, y, v], [half, y, v], 0.04, 0.12, WOOD);
+    kit.plank([-half, y, -half], [-half, y, half], 0.04, 0.12, WOOD);
+  }
+  for (const v of [-seat, seat]) {
+    const wall = Math.sign(v) * half;
+    kit.plank([-half, 0.45, v], [half, 0.45, v], 0.42, 0.05, WOOD);
+    for (const u of [-half, 0, half]) {
+      kit.pipe([u, 0.4, wall], [u, 0.4, v - Math.sign(v) * 0.17], frame);
+      kit.pipe([u, -0.4, v - Math.sign(v) * 0.17], [u, 0.42, v - Math.sign(v) * 0.17], frame);
+    }
+    kit.pipe([0, -0.4, wall], [0, 0.98, wall], frame);
+  }
+  kit.plank([-seat, 0.45, -seat + 0.21], [-seat, 0.45, seat - 0.21], 0.42, 0.05, WOOD);
+  kit.pipe([-half, 0.4, 0], [-seat + 0.17, 0.4, 0], frame);
+  kit.pipe([-seat + 0.17, -0.4, 0], [-seat + 0.17, 0.42, 0], frame);
+  kit.pipe([-half, -0.4, 0], [-half, 0.98, 0], frame);
+  kit.plank([-0.55, 0.76, 0], [0.95, 0.76, 0], 0.7, 0.05, WOOD);
+  for (const u of [-0.3, 0.7]) kit.pipe([u, -0.4, 0], [u, 0.74, 0], STEEL, 0.05);
 }
 
 function addSandbox(kit: Kit): void {
   for (const [a, b] of [[[-1.2, -1.2], [1.2, -1.2]], [[1.2, -1.2], [1.2, 1.2]], [[1.2, 1.2], [-1.2, 1.2]], [[-1.2, 1.2], [-1.2, -1.2]]] as const) {
-    kit.plank([a[0], 0.14, a[1]], [b[0], 0.14, b[1]], 0.14, 0.34, YELLOW);
+    kit.plank([a[0], 0.06, a[1]], [b[0], 0.06, b[1]], 0.14, 0.5, YELLOW);
   }
   kit.plank([-1.15, 0.08, 0], [1.15, 0.08, 0], 2.3, 0.12, SAND);
-  kit.pipe([0, 0, 0], [0, 2.1, 0], RED, 0.05);
+  kit.pipe([0, -0.2, 0], [0, 2.47, 0], RED, 0.05);
   const apex = kit.at(0, 2.5, 0);
   for (let i = 0; i < 8; i++) {
     const rim = (k: number): Vec3 => {
@@ -147,8 +199,10 @@ const pick = <T>(items: readonly T[], seed: number, index: number): T =>
 const SIDEWAYS = Math.PI / 2;
 const STREET_ANGLE = -0.52;
 
+const SWING_ITEM = 0;
+const SWING_RADIUS = 1.6;
 const ITEMS: readonly Item[] = [
-  [2.1, (kit, seed) => addSwing(kit, pick(FRAMES, seed, 1)), SIDEWAYS],
+  [2.1, (kit, seed) => addSwing(kit, plainSwing(pick(FRAMES, seed, 1))), SIDEWAYS],
   [2.4, (kit, seed) => addSlide(kit, pick(FRAMES, seed, 2), pick(FRAMES, seed, 3)), SIDEWAYS],
   [2.4, (kit, seed) => addGazebo(kit, pick(SHEETS, seed, 4), pick(FRAMES, seed, 5)), 0],
   [1.9, (kit) => addArches(kit), SIDEWAYS],
@@ -160,7 +214,7 @@ const ITEMS: readonly Item[] = [
 
 export function addPlaygrounds(
   chunks: ChunkedBatches,
-  centers: readonly ScenePoint[],
+  centers: typeof PLAYGROUNDS,
   site: SiteIndex,
   getElevationAt: ElevationFn,
 ): number {
@@ -172,9 +226,27 @@ export function addPlaygrounds(
       const spot = site.settle(wanted, radius, SETTLE_REACH, radius + WALL_DISTANCE);
       if (!spot) return;
       site.addSpot(spot, radius);
+      if (i === SWING_ITEM && center.hasOwnSwing === false) return;
       add(new Kit(chunks.at(spot.x, spot.z), spot, STREET_ANGLE + turn, site.solids, getElevationAt), index * 31 + i);
       placed++;
     });
   });
   return placed;
+}
+
+export function addSwings(
+  chunks: ChunkedBatches,
+  swings: readonly SwingSpot[],
+  site: SiteIndex,
+  getElevationAt: ElevationFn,
+): void {
+  const paint = (hex: number): THREE.Color => new THREE.Color(hex);
+  for (const { at, angle, colors: [left, right, beam, first, second] } of swings) {
+    site.addSpot(at, SWING_RADIUS);
+    addSwing(new Kit(chunks.at(at.x, at.z), at, angle, site.solids, getElevationAt), {
+      legs: [paint(left), paint(right)],
+      beam: paint(beam),
+      seats: [paint(first), paint(second)],
+    });
+  }
 }

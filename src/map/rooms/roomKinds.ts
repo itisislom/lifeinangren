@@ -16,6 +16,8 @@ export function onFloor(kind: RoomKind, sill: number): RoomKind {
 }
 
 export const PLAIN_ROOM = -1;
+const UNFLIPPED = 0.2;
+const FLIPPED = 0.4;
 
 export const ROOMS = {
   home: { pictures: [0, 1, 2, 3, 4, 5, 6, 0, 1, 2, 4], depth: 4.2, height: 2.6, sill: 0.8, margin: 0.75, curtains: 0.86, family: "home" },
@@ -26,7 +28,11 @@ export const ROOMS = {
   toilet: { pictures: [13], depth: 4.4, height: 3.1, sill: 0.85, margin: 0.8, curtains: 0 },
   shop: { pictures: [10], depth: 4.4, height: 2.8, sill: 0.8, margin: 0.8, curtains: 0, family: "shop" },
   store: { pictures: [6], depth: 3.4, height: 2.5, sill: 0.9, margin: 0.8, curtains: 0.3 },
-  hall: { pictures: [17], depth: 6, height: 3, sill: 0.25, margin: 0, curtains: 0 },
+  hall: { pictures: [17 + UNFLIPPED], depth: 6, height: 3, sill: 0.25, margin: 0, curtains: 0 },
+  assembly: { pictures: [18 + UNFLIPPED], depth: 9, height: 3, sill: 0.25, margin: 0, curtains: 0 },
+  gym: { pictures: [20 + UNFLIPPED], depth: 12, height: 3.1, sill: 0.95, margin: 0, curtains: 0, isWhole: true },
+  gymFromYard: { pictures: [20 + FLIPPED], depth: 12, height: 3.1, sill: 0.85, margin: 0, curtains: 0, isWhole: true },
+  washroom: { pictures: [19 + UNFLIPPED], depth: 3.6, height: 2.9, sill: 0, margin: 1.3, curtains: 0 },
   market: { pictures: [16], depth: 7, height: 3.1, sill: 0.22, margin: 0, curtains: 0, family: "shop" },
   stairs: { pictures: [14], depth: 4.2, height: 2.9, sill: 1.4, margin: 0.8, curtains: 0 },
   porch: { pictures: [14], depth: 4.2, height: 2.9, sill: 0, margin: 0.8, curtains: 0 },

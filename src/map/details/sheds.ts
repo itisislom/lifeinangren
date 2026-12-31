@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import type { ScenePoint } from "../../types";
-import { randomFrom } from "../buildings/buildingStyles";
 import { Facade } from "../buildings/Facade";
 import { addCell } from "../buildings/facadeParts";
 import { addGroundDoor } from "../buildings/groundDoor";
@@ -24,7 +23,7 @@ export function addSheds(
   getElevationAt: ElevationFn,
 ): number {
   let placed = 0;
-  sheds.forEach(({ at, size: [length, depth, height], angle: drawn, wall, roof, open }, index) => {
+  sheds.forEach(({ at, size: [length, depth, height], angle: drawn, wall, roof, door }) => {
     const angle = squareToRoad(at, drawn, site.roads);
     const right = { x: Math.cos(angle), z: Math.sin(angle) };
     const corner = (u: number, v: number): ScenePoint => ({
@@ -39,6 +38,7 @@ export function addSheds(
     ];
     if (![at, ...ring].every((p) => site.isClearOfShapes(p, 0.5) && site.isClearOfRoads(p, 0.3))) return;
     placed++;
+    const isOpen = door === null;
     site.addShape(ring);
     site.solids.addRing(ring);
     const heights = ring.map((p) => getElevationAt(p.x, p.z));
@@ -51,21 +51,20 @@ export function addSheds(
     faces.forEach(([from, to], i) => {
       const facade = new Facade(ring[from]!, ring[to]!, floor);
       const isFront = i === 0;
-      const top = open && isFront ? 1 : height;
+      const top = isOpen && isFront ? 1 : height;
       facade.panel(batches.plaster, 0, facade.length, bottom, top, 0, wallColor);
-      if (open) {
+      if (isOpen) {
         const back = new Facade(ring[to]!, ring[from]!, floor);
         back.panel(batches.plaster, 0, facade.length, 0, top, 0, wallColor);
       }
       if (!isFront) return;
-      if (open) {
+      if (isOpen) {
         for (let u = 0.1; u < facade.length; u += (facade.length - 0.2) / Math.round(facade.length / 3)) {
           facade.box(batches.paint, u - 0.06, u + 0.06, 1, height, -0.12, 0, wallColor);
         }
         return;
       }
-      const door = Object.values(DOOR_CELLS)[Math.floor(randomFrom(index, 1) * 4)]!;
-      addGroundDoor(batches, facade, 0.6, 1.8, door, getElevationAt);
+      addGroundDoor(batches, facade, 0.6, 1.8, DOOR_CELLS[door], getElevationAt);
       for (let u = 2.6; u + 1.6 < facade.length; u += 2.6) addCell(batches, facade, u, u + 1.5, 1, 2.1, SHOP_CELL, 0.03, ROOMS.store);
     });
     const front = new Facade(ring[1]!, ring[0]!, floor);

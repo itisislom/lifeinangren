@@ -7,6 +7,7 @@ import {
   CellPainter,
   paintAircon,
   paintBrick,
+  paintCurtained,
   paintDiamonds,
   paintDoor,
   paintDots,
@@ -22,7 +23,6 @@ import {
   paintMasonry,
   paintSchoolDoor,
   paintShelves,
-  paintShopPoster,
   paintShopfront,
   paintZigzag,
 } from "./shopPainters";
@@ -58,7 +58,7 @@ export const BIN_CELL = 47;
 const LONG_SIGN_CELLS = [48, 49, 50, 51] as const;
 export const MASONRY_CELL = 52;
 export const SCHOOL_DOOR_CELL = 53;
-export const POSTER_CELL = 54;
+export const CURTAINED_CELL = 54;
 export const SHELVES_CELL = 55;
 export const BUS_SIGN_CELL = 56;
 export const ZIGZAG_CELL = 57;
@@ -102,17 +102,12 @@ export const BANNER_UVS = spanUvs(BANNER_CELLS);
 export const MURAL_UVS = spanUvs(MURAL_CELLS);
 export const SHOP_SIGN_UVS = spanUvs(SHOP_SIGN_CELLS);
 
-function halfUvs([a, b, c, d]: readonly Uv[], isTop: boolean): readonly Uv[] {
-  const middle = (a![1] + c![1]) / 2;
-  const inset = 1 / (CELL * ROWS);
-  return isTop
-    ? [[a![0], middle + inset], [b![0], middle + inset], c!, d!]
-    : [a!, b!, [c![0], middle - inset], [d![0], middle - inset]];
+function lowerHalf([a, b, c, d]: readonly Uv[]): readonly Uv[] {
+  const top = (a![1] + c![1]) / 2 - 1 / (CELL * ROWS);
+  return [a!, b!, [c![0], top], [d![0], top]];
 }
 
-const LONG_SIGN_UVS = spanUvs([LONG_SIGN_CELLS[0], LONG_SIGN_CELLS[3]]);
-export const PEPSI_SIGN_UVS = halfUvs(LONG_SIGN_UVS, true);
-export const ADD_SIGN_UVS = halfUvs(LONG_SIGN_UVS, false);
+export const ADD_SIGN_UVS = lowerHalf(spanUvs([LONG_SIGN_CELLS[0], LONG_SIGN_CELLS[3]]));
 
 function paintAll(color: Context, rough: Context): void {
   const cell = (index: number): CellPainter =>
@@ -163,7 +158,7 @@ function paintAll(color: Context, rough: Context): void {
   paintLongSigns(LONG_SIGN_CELLS.map(cell));
   paintMasonry(cell(MASONRY_CELL));
   paintSchoolDoor(cell(SCHOOL_DOOR_CELL));
-  paintShopPoster(cell(POSTER_CELL));
+  paintCurtained(cell(CURTAINED_CELL));
   paintShelves(cell(SHELVES_CELL));
   paintBusSign(cell(BUS_SIGN_CELL));
   paintZigzag(cell(ZIGZAG_CELL));

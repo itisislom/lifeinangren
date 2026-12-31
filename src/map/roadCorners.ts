@@ -9,7 +9,7 @@ const SHARPEST = 0.3;
 const WIDEST = 2.6;
 const ARC_STEP = 0.2;
 const OVERLAP = 0.4;
-const SAME_HEADING = 0.985;
+const STRAIGHT_WITHIN = 0.04;
 const NODE_REACH = 0.3;
 const HOUSE_GAP = 0.45;
 
@@ -17,18 +17,6 @@ export interface RoadCorner {
   readonly outline: readonly ScenePoint[];
   readonly arc: readonly ScenePoint[];
 }
-
-const LOOP_EDGE: readonly ScenePoint[] = [
-  { x: 380.9, z: -34.7 }, { x: 383.4, z: -36.1 }, { x: 386.2, z: -37.2 }, { x: 389.2, z: -37.4 },
-  { x: 392, z: -36.6 }, { x: 394.3, z: -34.9 }, { x: 396, z: -32.6 },
-];
-
-const WIDENINGS: readonly RoadCorner[] = [
-  {
-    outline: [...LOOP_EDGE, { x: 396, z: -27 }, { x: 392.6, z: -24.5 }, { x: 388.4, z: -25.3 }, { x: 383.5, z: -31 }],
-    arc: LOOP_EDGE,
-  },
-];
 
 interface Arm {
   readonly from: ScenePoint;
@@ -47,11 +35,11 @@ function createArm(line: readonly ScenePoint[], half: number): Arm | null {
   const x = (next.x - from.x) / length;
   const z = (next.z - from.z) / length;
   for (let i = line.indexOf(next); i + 1 < line.length; i++) {
-    const a = line[i]!;
     const b = line[i + 1]!;
-    const part = Math.hypot(b.x - a.x, b.z - a.z);
-    if (part > 0 && ((b.x - a.x) * x + (b.z - a.z) * z) / part < SAME_HEADING) break;
-    length += part;
+    const along = (b.x - from.x) * x + (b.z - from.z) * z;
+    const aside = Math.abs((b.x - from.x) * z - (b.z - from.z) * x);
+    if (aside > STRAIGHT_WITHIN || along < length) break;
+    length = along;
   }
   return { from, x, z, half, length, heading: Math.atan2(z, x) };
 }
@@ -102,6 +90,8 @@ function roundCorner(first: Arm, second: Arm, isFree: (point: ScenePoint) => boo
   const toward = { x: Math.cos(middle), z: Math.sin(middle) };
 
   for (let radius = Math.min(RADIUS, room * slope); radius >= SMALLEST_RADIUS; radius -= RADIUS_STEP) {
+    const tangent = radius / slope;
+    if (along + tangent < 0 || alongSecond + tangent < 0) return null;
     const distance = radius / Math.sin(angle / 2);
     const center = { x: corner.x + toward.x * distance, z: corner.z + toward.z * distance };
     const sweep = Math.PI - angle;
@@ -135,7 +125,7 @@ export function roundRoadCorners(
       if (!nodes.some((node) => Math.hypot(node.x - point.x, node.z - point.z) < NODE_REACH)) nodes.push(point);
     }
   }
-  const corners = [...WIDENINGS];
+  const corners: RoadCorner[] = [];
   for (const node of nodes) {
     const arms = armsAt(node, roads);
     if (arms.length < 2) continue;

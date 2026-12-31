@@ -3,6 +3,7 @@ import { randomFrom } from "./buildingStyles";
 import type { Facade } from "./Facade";
 import { CORNICE, type FacadeContext, PLINTH_TOP, pickCell } from "./facadeLayouts";
 import { addCell, addClutter, addEntrance, addWindow } from "./facadeParts";
+import { layoutBayEnd } from "./bayEnd";
 import { layoutKioskEnd } from "./kioskEnd";
 import { layoutShopEnd } from "./shopEnd";
 import {
@@ -124,7 +125,9 @@ export function layoutEnd(context: FacadeContext, facade: Facade, salt: number):
     layoutShopEnd(context, facade, salt);
   } else if (style.northEnd === "kiosk" && isNorthEnd) {
     layoutKioskEnd(context, facade, salt);
-  } else if (style.northEnd && style.northEnd !== "shop" && style.northEnd !== "kiosk" && isNorthEnd) {
+  } else if (style.northEnd === "bay" && isNorthEnd) {
+    layoutBayEnd(context, facade, salt);
+  } else if ((style.northEnd === "stars" || style.northEnd === "mosaic") && isNorthEnd) {
     const cell = style.northEnd === "stars" ? STAR_CELL : BLUE_MOSAIC_CELL;
     const columns = Math.round(facade.length / 3);
     const step = facade.length / columns;

@@ -4,6 +4,7 @@ import { type Block, toBlocks } from "./buildings/blocks";
 import { type BuildingSpec, describeBuilding } from "./buildings/buildingStyles";
 import { Facade } from "./buildings/Facade";
 import { type FacadeContext, layoutPlain, layoutStreet, layoutTower } from "./buildings/facadeLayouts";
+import { addRepairShop } from "./buildings/repairShop";
 import { layoutKindergarten } from "./buildings/kindergartenLayout";
 import { addRoof } from "./buildings/roofs";
 import { layoutEnd, layoutYard } from "./buildings/yardLayout";
@@ -44,7 +45,10 @@ function addFacades(context: FacadeContext): void {
       else if (block.edges?.[i] === "joint") return;
       else if (block.edges?.[i] !== "main") layoutEnd(context, facade, salt);
       else if (isYardSide) layoutYard(context, facade, salt);
-      else layoutStreet(context, facade, salt);
+      else {
+        layoutStreet(context, facade, salt);
+        addRepairShop(context, facade);
+      }
     });
   });
 }

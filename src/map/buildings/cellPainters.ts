@@ -190,3 +190,19 @@ export function paintAircon(p: CellPainter): void {
   }
   for (let y = 24; y < 236; y += 16) p.veil(210, y, 34, 6, "#6c6c68", 0.7);
 }
+
+export function paintCurtained(p: CellPainter): void {
+  const frame = "#e4e5e2";
+  const [side, rail, panes] = [8, 24, 3];
+  p.rect(0, 0, CELL, CELL, frame, 150);
+  const width = (CELL - side * (panes + 1)) / panes;
+  for (let pane = 0; pane < panes; pane++) {
+    const left = side + pane * (width + side);
+    p.rect(left, rail, width, CELL - rail * 2, p.shade("#d9d2bf", "#c2baa6"), GLASS_ROUGHNESS);
+    for (let x = 0; x < width; x++) {
+      const fold = Math.sin((left + x) * 0.42 + Math.sin((left + x) * 0.09) * 2);
+      p.veil(left + x, rail, 1, CELL - rail * 2, fold > 0 ? "#f4efe0" : "#6f6856", Math.abs(fold) * 0.3);
+    }
+    p.veil(left, rail, width, 26, "#1c1a17", 0.28);
+  }
+}

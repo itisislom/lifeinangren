@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { ROOM_FURNITURE } from "./roomFurniture";
 
 const COLUMNS = 4;
-const ROWS = 5;
+const ROWS = 7;
 const LAYERS = 3;
 const MOST_ITEMS = 10;
 const MARCH_STEPS = 14;
@@ -15,6 +15,8 @@ const NUMBERS_PER_ITEM = 8;
 const FIRST_WIDE = 16;
 const WIDE_ROW = FIRST_WIDE / COLUMNS;
 const WIDE_COLUMNS = COLUMNS / 2;
+const FIRST_FULL = 20;
+const FULL_ROW = 6;
 const PICTURE_SIZE = 512;
 const ROOM_LIGHT = 0.4;
 const CURTAIN_DEPTH = 0.13;
@@ -70,9 +72,14 @@ vec2 pictureSpot(vec3 spot, float level) {
 }
 
 vec2 atlasSpot(vec2 seen, float picture, float layer, float layers) {
+  if (picture > ${(FIRST_FULL - 0.5).toFixed(1)}) {
+    float line = ${FULL_ROW.toFixed(1)} + picture - ${FIRST_FULL.toFixed(1)} + layer * ${ROWS.toFixed(1)};
+    return vec2(seen.x, 1.0 - (line + 1.0 - seen.y) / (layers * ${ROWS.toFixed(1)}));
+  }
   bool isWide = picture > ${(FIRST_WIDE - 0.5).toFixed(1)};
-  float column = isWide ? picture - ${FIRST_WIDE.toFixed(1)} : mod(picture, ${COLUMNS.toFixed(1)});
-  float row = (isWide ? ${WIDE_ROW.toFixed(1)} : floor(picture / ${COLUMNS.toFixed(1)})) + layer * ${ROWS.toFixed(1)};
+  float wide = picture - ${FIRST_WIDE.toFixed(1)};
+  float column = isWide ? mod(wide, ${WIDE_COLUMNS.toFixed(1)}) : mod(picture, ${COLUMNS.toFixed(1)});
+  float row = (isWide ? ${WIDE_ROW.toFixed(1)} + floor(wide / ${WIDE_COLUMNS.toFixed(1)}) : floor(picture / ${COLUMNS.toFixed(1)})) + layer * ${ROWS.toFixed(1)};
   return vec2((column + seen.x) / (isWide ? ${WIDE_COLUMNS.toFixed(1)} : ${COLUMNS.toFixed(1)}), 1.0 - (row + 1.0 - seen.y) / (layers * ${ROWS.toFixed(1)}));
 }
 

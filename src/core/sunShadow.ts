@@ -2,6 +2,8 @@ import * as THREE from "three";
 
 const NEAR_END = 60;
 const FAR_START = 82;
+const GRAZING_LIFT = 0.22;
+const GRAZING_START = 0.7;
 
 const BLEND = `
 #ifdef SUN_SHADOW_SHIFT
@@ -35,13 +37,22 @@ const SUN_LOOP = `
 const LOOP_START = "#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )";
 const LOOP_END = "#pragma unroll_loop_end";
 
-export function installSunShadow(): void {
+const NORMAL_LIFT = "shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias";
+
+function liftGrazing({ x, y, z }: THREE.Vector3): string {
+  const sun = `vec3( ${[x, y, z].map((value) => value.toFixed(5)).join(", ")} )`;
+  const slope = `smoothstep( ${GRAZING_START.toFixed(2)}, 1.0, length( cross( shadowWorldNormal, ${sun} ) ) )`;
+  return `shadowWorldNormal * ( directionalLightShadows[ i ].shadowNormalBias + ${GRAZING_LIFT.toFixed(2)} * ${slope} )`;
+}
+
+export function installSunShadow(sunDirection: THREE.Vector3): void {
   const chunks = THREE.ShaderChunk;
   if (chunks.shadowmap_pars_fragment.includes("sunShadow(")) return;
   const lights = chunks.lights_fragment_begin;
   const start = lights.indexOf(LOOP_START);
   const end = lights.indexOf("#endif", lights.indexOf(LOOP_END, start));
-  if (start < 0 || end < 0) throw new Error("Не удалось подключить дальние тени: движок изменился");
+  if (start < 0 || end < 0 || !chunks.shadowmap_vertex.includes(NORMAL_LIFT)) throw new Error("Не удалось подключить дальние тени: движок изменился");
+  chunks.shadowmap_vertex = chunks.shadowmap_vertex.replace(NORMAL_LIFT, liftGrazing(sunDirection));
   chunks.shadowmap_pars_fragment += BLEND;
   chunks.lights_fragment_begin = lights.slice(0, start) + SUN_LOOP + lights.slice(end + "#endif".length);
 }

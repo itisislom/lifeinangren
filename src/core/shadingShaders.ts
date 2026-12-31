@@ -14,14 +14,17 @@ uniform vec2 uLens;
 uniform vec2 uRange;
 uniform float uPixelsPerMeter;
 
-float viewDepth(vec2 uv) {
-  float depth = textureLod(uDepth, uv, 0.0).r;
-  return uRange.x * uRange.y / (uRange.y - depth * (uRange.y - uRange.x));
+vec3 pixelPoint(ivec2 pixel) {
+  ivec2 size = textureSize(uDepth, 0);
+  pixel = clamp(pixel, ivec2(0), size - 1);
+  float depth = texelFetch(uDepth, pixel, 0).r;
+  float z = uRange.x * uRange.y / (uRange.y - depth * (uRange.y - uRange.x));
+  vec2 uv = (vec2(pixel) + 0.5) / vec2(size);
+  return vec3((uv * 2.0 - 1.0) * uLens * z, -z);
 }
 
 vec3 viewPoint(vec2 uv) {
-  float z = viewDepth(uv);
-  return vec3((uv * 2.0 - 1.0) * uLens * z, -z);
+  return pixelPoint(ivec2(floor(uv * vec2(textureSize(uDepth, 0)) + 0.01)));
 }
 
 vec3 nearer(vec3 a, vec3 b) {
@@ -29,16 +32,17 @@ vec3 nearer(vec3 a, vec3 b) {
 }
 
 void main() {
-  vec3 center = viewPoint(vUv);
+  ivec2 pixel = ivec2(floor(vUv * vec2(textureSize(uDepth, 0)) + 0.01));
+  vec3 center = pixelPoint(pixel);
   float distance = -center.z;
   if (distance > FADE_END) {
     gl_FragColor = vec4(1.0, distance, 0.0, 1.0);
     return;
   }
-  vec2 x = vec2(uTexel.x, 0.0);
-  vec2 y = vec2(0.0, uTexel.y);
-  vec3 across = nearer(viewPoint(vUv + x) - center, center - viewPoint(vUv - x));
-  vec3 along = nearer(viewPoint(vUv + y) - center, center - viewPoint(vUv - y));
+  ivec2 x = ivec2(2, 0);
+  ivec2 y = ivec2(0, 2);
+  vec3 across = nearer(pixelPoint(pixel + x) - center, center - pixelPoint(pixel - x));
+  vec3 along = nearer(pixelPoint(pixel + y) - center, center - pixelPoint(pixel - y));
   vec3 normal = normalize(cross(across, along));
 
   vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);

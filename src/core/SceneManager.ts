@@ -3,6 +3,7 @@ import type { Bounds } from "../types";
 import { ContactShading } from "./ContactShading";
 import { Environment } from "./Environment";
 import { installPhotoTone } from "./photoTone";
+import { RenderScale } from "./RenderScale";
 import type { SkyTextures } from "./skyTextures";
 
 const CAMERA_FOV = 65;
@@ -15,9 +16,10 @@ const EXPOSURE = 0.72;
 export class SceneManager {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, CAMERA_NEAR, CAMERA_FAR);
-  readonly renderer = new THREE.WebGLRenderer({ antialias: false });
+  readonly renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
   private readonly environment: Environment;
   private readonly shading = new ContactShading(this.renderer);
+  private readonly scale = new RenderScale();
 
   constructor(container: HTMLElement, sky: SkyTextures) {
     this.renderer.toneMapping = installPhotoTone();
@@ -46,6 +48,10 @@ export class SceneManager {
     this.camera.updateProjectionMatrix();
   }
 
+  keepPace(frameTime: number): void {
+    if (this.scale.measure(frameTime)) this.resize();
+  }
+
   render(shadowFocus: THREE.Vector3 = this.camera.position, hasMotion = false): void {
     this.environment.follow(shadowFocus, hasMotion);
     this.shading.render(this.scene, this.camera);
@@ -56,7 +62,7 @@ export class SceneManager {
     const height = Math.max(window.innerHeight, 1);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO) * this.scale.value);
     this.renderer.setSize(width, height);
     const { width: pixelWidth, height: pixelHeight } = this.renderer.domElement;
     this.shading.setSize(pixelWidth, pixelHeight);

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createWindowMaterial } from "./buildings/windowAtlas";
 import { setSheen } from "./matte";
+import { createPebbleMaterial } from "./pebbleMaterial";
 import { createSlateMaterial } from "./slateMaterial";
 import { type BareField, addSurfaceVariation } from "./surfaceVariation";
 import { addTreeWind, createSwayingMaterial } from "./wind";
@@ -9,12 +10,14 @@ export interface MapMaterials {
   readonly terrain: THREE.Material;
   readonly road: THREE.Material;
   readonly path: THREE.Material;
+  readonly pebbles: THREE.Material;
   readonly marking: THREE.Material;
   readonly plaster: THREE.Material;
   readonly concrete: THREE.Material;
   readonly metal: THREE.Material;
   readonly windows: THREE.Material;
   readonly paint: THREE.Material;
+  readonly signs: THREE.Material;
   readonly grille: THREE.Material;
   readonly plants: THREE.Material;
   readonly bark: THREE.Texture;
@@ -127,7 +130,7 @@ function createGrilleMaterial(): THREE.Material {
 }
 
 export async function loadMaterials(bareFields: readonly BareField[]): Promise<MapMaterials> {
-  const [asphalt, soil, grassMap, plasterSet, concreteSet, barkSet, pictures, depths] = await Promise.all([
+  const [asphalt, soil, grassMap, plasterSet, concreteSet, barkSet, pictures, depths, signs] = await Promise.all([
     loadSet("asphalt_02", 3),
     loadSet("brown_mud_dry", 2.2),
     loadTexture("sparse_grass/diff.jpg", 1, true),
@@ -136,6 +139,7 @@ export async function loadMaterials(bareFields: readonly BareField[]): Promise<M
     loadSet("bark_brown_02", 1.4),
     loadTexture("rooms.webp", 1, true),
     loadTexture("rooms_depth.webp", 1, false),
+    loadTexture("signs.webp", 1, true),
   ]);
 
   const terrain = ground({ map: soil.map, normalMap: soil.normalMap }, tintTo([0.255, 0.196, 0.13], SOIL_AVERAGE), 0);
@@ -201,12 +205,14 @@ export async function loadMaterials(bareFields: readonly BareField[]): Promise<M
     terrain,
     road,
     path,
+    pebbles: setSheen(createPebbleMaterial(), GROUND_SHEEN),
     marking,
     plaster,
     concrete,
     metal,
     windows: createWindowMaterial({ pictures, depths }),
     paint,
+    signs: new THREE.MeshStandardMaterial({ map: signs, roughness: 0.42 }),
     grille: createGrilleMaterial(),
     plants: createSwayingMaterial(),
     bark: barkSet.map,

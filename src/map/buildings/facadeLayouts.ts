@@ -28,15 +28,35 @@ const LIGHT_SEAM = new THREE.Color(0xd9c3b4);
 const LOGGIA_WALL = new THREE.Color(0xc3cbc7);
 export const CORNICE = new THREE.Color(0x5d4f47);
 
-const SECTION_STRIPS = [0.7, 6.9];
-const SECTION_WINDOWS: ReadonlyArray<readonly [center: number, width: number]> = [
-  [3.8, 1.4],
-  [9.4, 1.9],
-  [13, 1.9],
-];
+export const SECTION_WIDTH = 15.1;
+
+interface StreetSection {
+  readonly strips: readonly number[];
+  readonly windows: ReadonlyArray<readonly [center: number, width: number]>;
+  readonly door?: number;
+}
+
+const PLAIN_SECTION: StreetSection = { strips: [0.7, 6.9], windows: [[3.8, 1.4], [9.4, 1.9], [13, 1.9]] };
+const REPAIR_SHOP = { house: "way/211480623", at: { x: -128, z: -90.3 }, door: 7 } as const;
+const SAME_PLACE = 3;
+const REPAIR_SECTION: StreetSection = {
+  strips: [4.1, 9.9],
+  windows: [[1.9, 1.4], [REPAIR_SHOP.door, 1.5], [12.6, 1.9]],
+  door: REPAIR_SHOP.door,
+};
 
 export function pickCell(cells: readonly number[], seed: number, index: number): number {
   return cells[Math.floor(randomFrom(seed, index) * cells.length)]!;
+}
+
+export function repairShopPlace({ spec, block }: FacadeContext, facade: Facade): { readonly section: number; readonly u: number } | null {
+  if (spec.id !== REPAIR_SHOP.house) return null;
+  for (let section = 0; section < block.sections; section++) {
+    const u = ((section + REPAIR_SHOP.door / SECTION_WIDTH) * facade.length) / block.sections;
+    const { x, z } = facade.ground(u, 0);
+    if (Math.hypot(x - REPAIR_SHOP.at.x, z - REPAIR_SHOP.at.z) < SAME_PLACE) return { section, u };
+  }
+  return null;
 }
 
 export function layoutStreet(context: FacadeContext, facade: Facade, salt: number): void {
@@ -45,14 +65,16 @@ export function layoutStreet(context: FacadeContext, facade: Facade, salt: numbe
   const floors = Math.round(height / 3);
   const storey = (height - PLINTH_TOP - 0.55) / floors;
   const section = facade.length / block.sections;
-  const scale = section / 15.1;
+  const scale = section / SECTION_WIDTH;
+  const repairSection = repairShopPlace(context, facade)?.section;
   for (let s = 0; s < block.sections; s++) {
-    const at = (u: number): number => (s + u / 15.1) * section;
-    for (const u of SECTION_STRIPS) {
+    const { strips, windows, door } = s === repairSection ? REPAIR_SECTION : PLAIN_SECTION;
+    const at = (u: number): number => (s + u / SECTION_WIDTH) * section;
+    for (const u of strips) {
       addStrip(batches, facade, at(u), PLINTH_TOP, height - 0.6, storey, style.strip);
     }
-    SECTION_WINDOWS.forEach(([u, width], column) => {
-      for (let floor = 0; floor < floors; floor++) {
+    windows.forEach(([u, width], column) => {
+      for (let floor = u === door ? 1 : 0; floor < floors; floor++) {
         const index = salt + s * 100 + column * 10 + floor;
         const sill = PLINTH_TOP + floor * storey + 0.75;
         const cell = pickCell(WINDOW_CELLS, seed, index);

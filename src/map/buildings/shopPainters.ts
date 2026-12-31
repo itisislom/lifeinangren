@@ -3,11 +3,7 @@ import { CELL, type CellPainter } from "./cellPainters";
 
 const MATTE = 215;
 const GLOSS = 120;
-const GLASS = 26;
 const HALF = CELL / 2;
-const BLUE = "#1d4fa3";
-const NAVY = "#163a7c";
-const RED = "#c8343a";
 const WHITE = "#f1f1ec";
 
 export function paintMasonry(p: CellPainter): void {
@@ -55,39 +51,10 @@ export function paintSchoolDoor(p: CellPainter): void {
   p.rect(222, 138, 9, 34, "#8d8f8e", 70);
 }
 
-function paintEmblem(p: CellPainter, x: number, y: number, radius: number): void {
-  p.blot(x, y, radius, WHITE, 1);
-  p.blot(x, y, radius * 0.86, RED, 1);
-  p.blot(x, y, radius * 0.62, WHITE, 1);
-  p.blot(x, y, radius * 0.5, BLUE, 1);
-}
-
 export function paintLongSigns(cells: readonly CellPainter[]): void {
-  const first = cells[0]!;
   const width = CELL * cells.length;
-  for (const p of cells) {
-    p.rect(0, 0, CELL, HALF, BLUE, GLOSS);
-    p.rect(0, 0, CELL, 7, "#dfe6ee", GLOSS);
-    p.rect(0, HALF - 7, CELL, 7, RED, GLOSS);
-    p.rect(0, HALF, CELL, HALF, "#17301c", GLOSS);
-  }
-  first.text("PEPSI", width * 0.27, HALF / 2 + 4, 92, WHITE, 330);
-  first.text("MARKET", width * 0.74, HALF / 2 + 4, 92, WHITE, 420);
-  paintEmblem(cells[1]!, width * 0.46 - CELL, HALF / 2, 46);
-  first.text("ADDMARKET", width / 2, HALF * 1.5 + 4, 112, "#5fd64a", width - 90);
-}
-
-export function paintShopPoster(p: CellPainter): void {
-  p.rect(0, 0, CELL, CELL, NAVY, GLOSS);
-  p.rect(10, 10, CELL - 20, CELL - 20, p.shade("#2a68c4", BLUE), GLOSS);
-  for (const [x, tone] of [[70, "#3a1f18"], [128, "#40221a"], [186, "#3a1f18"]] as const) {
-    p.rect(x - 9, 62, 18, 40, tone, GLASS);
-    p.rect(x - 20, 100, 40, 112, tone, GLASS);
-    p.rect(x - 20, 132, 40, 40, BLUE, GLOSS);
-    p.rect(x - 20, 148, 40, 9, WHITE, GLOSS);
-    p.rect(x - 9, 54, 18, 10, RED, GLOSS);
-  }
-  p.text("PEPSI", CELL / 2, 34, 44, WHITE, CELL - 40);
+  for (const p of cells) p.rect(0, 0, CELL, CELL, "#17301c", GLOSS);
+  cells[0]!.text("ADDMARKET", width / 2, HALF * 1.5 + 4, 112, "#5fd64a", width - 90);
 }
 
 export function paintShelves(p: CellPainter): void {

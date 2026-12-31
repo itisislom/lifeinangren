@@ -17,6 +17,7 @@ interface FenceLook {
   readonly barStep: number;
   readonly mesh: boolean;
   readonly cross: boolean;
+  readonly strut?: boolean;
 }
 
 const PIECE = 2.5;
@@ -35,6 +36,7 @@ const LOOKS: Readonly<Record<FenceKind, FenceLook>> = {
   parapet: { wallHeight: 1, wallWidth: 0.22, wall: WHITE, top: 1.85, barStep: 0, mesh: true, cross: false },
   garden: { wallHeight: 0.42, wallWidth: 0.24, wall: WHITE, top: 1.3, barStep: 0, mesh: true, cross: true },
   rails: { wallHeight: 0, wallWidth: 0, wall: WHITE, top: 1.45, barStep: 0.2, mesh: false, cross: false },
+  lawn: { wallHeight: 0, wallWidth: 0, wall: WHITE, top: 0.8, barStep: 0.62, mesh: false, cross: false, strut: true },
   blocks: { wallHeight: 1.75, wallWidth: 0.24, wall: GREY, top: 0, barStep: 0, mesh: false, cross: false },
   masonry: { wallHeight: 2.15, wallWidth: 0.34, wall: GREY, top: 0, barStep: 0, mesh: false, cross: false },
 };
@@ -69,7 +71,7 @@ export function addFences(
   getElevationAt: ElevationFn,
 ): void {
   for (const { kind, color: hex, line } of fences) {
-    const { wallHeight, wallWidth, wall, top, barStep, mesh, cross } = LOOKS[kind];
+    const { wallHeight, wallWidth, wall, top, barStep, mesh, cross, strut } = LOOKS[kind];
     const plain = new THREE.Color(hex);
     for (let i = 0; i + 1 < line.length; i++) {
       const [ax, az] = line[i]!;
@@ -122,7 +124,8 @@ export function addFences(
         }
         const bars = Math.round(PIECE / barStep);
         for (let bar = 1; bar < bars; bar++) {
-          addBeam(paint, point(bar / bars, wallHeight + 0.08), point(bar / bars, top), 0.024, 0.024, color, false);
+          addBeam(paint, point(bar / bars, wallHeight + 0.08), point(bar / bars, strut ? top - 0.12 : top), 0.024, 0.024, color, false);
+          if (strut && bar % 2 === 1) addBeam(paint, point((bar - 1) / bars, 0.18), point(bar / bars, top - 0.12), 0.024, 0.024, color, false);
         }
       }
     }

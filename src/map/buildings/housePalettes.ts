@@ -14,7 +14,7 @@ export interface HousePalette {
   readonly accentColor: number;
   readonly brick: number;
   readonly door: Door;
-  readonly northEnd?: "stars" | "mosaic" | "shop" | "kiosk";
+  readonly northEnd?: "stars" | "mosaic" | "shop" | "kiosk" | "bay";
 }
 
 const MAROON = 0x6a3f39;
@@ -64,7 +64,7 @@ const HOUSES: Readonly<Record<string, HousePalette>> = {
     wall: 0xc4a35f, yard: 0xb3b1a8, trim: 0xb06f48, strip: 0xcfc8b9, stair: 0xa8a59b,
     plinth: 0x7c4438, accent: "panels", accentColor: GREEN,
   }),
-  "18": house({ ...CONCRETE, accent: "panels", accentColor: TEAL, brick: 0.3, door: "teal" }),
+  "18": house({ ...CONCRETE, accent: "panels", accentColor: TEAL, brick: 0.3, door: "teal", northEnd: "bay" }),
   "19": house({ ...BEIGE, stair: 0xa9c0c8, accent: "diamonds", brick: 0.3, door: "blue" }),
   "21": house({ ...CONCRETE, stair: 0x97adb8, accent: "diamonds" }),
   "22": house({ ...ORANGE, yard: 0xd38a48, accent: "diamonds", door: "blue" }),
@@ -84,7 +84,7 @@ const HOUSES: Readonly<Record<string, HousePalette>> = {
   "36а": house({ ...PALE, stair: WHITE, accent: "diamonds", brick: 0.85 }),
   "37": house({ ...BEIGE, accent: "panels", accentColor: 0x8a9aa4 }),
   "38": house({ ...CONCRETE, yard: 0xc2b69c }),
-  "40": house({ wall: 0xcfa693, yard: 0xd0a995, stair: 0xd6bfa8, strip: 0xa88172 }),
+  "40": house({ wall: 0xd6a17a, yard: 0xd6a17a, stair: 0xddd6ca, strip: 0xddd6ca, plinth: 0x87545a }),
 };
 const SMALL_HOUSE = house({ wall: 0xd0a184, yard: 0xd19c79, stair: 0xd9bca0 });
 

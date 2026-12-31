@@ -4,7 +4,7 @@ import type { MapMaterials } from "./materials";
 import { MeshBatch } from "./MeshBatch";
 import { WindowBatch } from "./rooms/WindowBatch";
 
-const NAMES = ["plaster", "concrete", "metal", "windows", "paint", "grille", "plants"] as const;
+const NAMES = ["plaster", "concrete", "metal", "windows", "paint", "signs", "grille", "plants"] as const;
 const CASTS_SHADOW: ReadonlySet<string> = new Set(["plaster", "concrete", "metal", "paint", "plants"]);
 
 type PlainName = Exclude<(typeof NAMES)[number], "windows">;
@@ -24,6 +24,7 @@ export class ChunkedBatches {
         metal: new MeshBatch(),
         windows: new WindowBatch(),
         paint: new MeshBatch(),
+        signs: new MeshBatch(),
         grille: new MeshBatch(),
         plants: new MeshBatch(),
       };

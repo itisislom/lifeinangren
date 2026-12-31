@@ -8,7 +8,7 @@ import { addCell, addWindow } from "./facadeParts";
 import { randomFrom } from "./buildingStyles";
 import type { WallKind } from "./landmarkPlans";
 import {
-  BANNER_UVS, DOOR_CELLS, GLASS_CELL, MEDALLION_CELL, MURAL_UVS, RIBBON_CELLS, SCHOOL_DOOR_CELL, WHITE_DOOR_CELL,
+  BANNER_UVS, CURTAINED_CELL, DOOR_CELLS, GLASS_CELL, MEDALLION_CELL, MURAL_UVS, RIBBON_CELLS, SCHOOL_DOOR_CELL, WHITE_DOOR_CELL,
 } from "./windowAtlas";
 
 export interface WallContext {
@@ -40,12 +40,15 @@ const STAIR_TREADS = 18;
 const ENTRANCE_ROOM = 9.5;
 const TOILET_COLUMNS: ReadonlySet<number> = new Set([0, 1, 2]);
 
+const PASSAGE_WINDOW = { sill: 2.2, height: 0.7 } as const;
+
 interface GroundFloor {
   readonly blank?: ReadonlySet<number>;
   readonly room?: RoomKind;
+  readonly isOneRoom?: boolean;
 }
 
-function addClasses(context: WallContext, { blank, room = ROOMS.classroom }: GroundFloor = {}): void {
+function addClasses(context: WallContext, { blank, room = ROOMS.classroom, isOneRoom = false }: GroundFloor = {}): void {
   const { batches, facade, height, floors, seed, trim, isOpen } = context;
   const storey = (height - 0.4) / floors;
   const columns = Math.floor((facade.length - 0.8) / CLASS_STEP);
@@ -57,8 +60,18 @@ function addClasses(context: WallContext, { blank, room = ROOMS.classroom }: Gro
       if ([-1.3, 1.3].some((side) => !isOpen(u + side, 0.4) || !isOpen(u + side, 0.05))) continue;
       if (floor === 0 && blank?.has(column)) continue;
       const cell = CLASS_CELLS[Math.floor(randomFrom(seed, floor * 50 + column) * CLASS_CELLS.length)]!;
-      addWindow(batches, facade, u, floor * storey + 0.85, 2.3, 2.05, cell, trim, floor === 0 ? room : ROOMS.classroom);
+      addWindow(batches, facade, u, floor * storey + 0.85, 2.3, 2.05, cell, trim, floor === 0 ? room : ROOMS.classroom, floor === 0 && isOneRoom ? [0, facade.length] : undefined);
     }
+  }
+}
+
+function addPassage({ batches, facade, trim, isOpen }: WallContext): void {
+  const columns = Math.floor((facade.length - 0.8) / CLASS_STEP);
+  const step = facade.length / columns;
+  for (let column = 0; column < columns; column++) {
+    const u = (column + 0.5) * step;
+    if ([-1.3, 1.3].some((side) => !isOpen(u + side, 0.4) || !isOpen(u + side, 0.05))) continue;
+    addWindow(batches, facade, u, PASSAGE_WINDOW.sill, 2.3, PASSAGE_WINDOW.height, CURTAINED_CELL, trim);
   }
 }
 
@@ -127,7 +140,7 @@ function addYardFront(context: WallContext): void {
     batches.metal.polygon([at(0, 3.05, 1.1), at(3, 3.05, 1.1), at(3, 3.4, 0), at(0, 3.4, 0)], [[0, 0], [3, 0], [3, 1.2], [0, 1.2]], AWNING);
     batches.metal.polygon([at(0, 3.38, 0), at(3, 3.38, 0), at(3, 3.03, 1.1), at(0, 3.03, 1.1)], [[0, 0], [3, 0], [3, 1.2], [0, 1.2]], AWNING);
   }
-  addCell(batches, facade, 4.6, 6.6, 0, 2.5, WHITE_DOOR_CELL, 0.12);
+  addCell(batches, facade, 4.6, 6.6, 0, 2.5, WHITE_DOOR_CELL, 0.12, onFloor(ROOMS.washroom, 0), [3.4, 5.4]);
   addSteps(context, 5.6, 3, 1.3);
   for (let u = 8.5; u + 3 < last - ENTRANCE_ROOM; u += 3) {
     if (!isOpen(u + 1.5, 3.4)) continue;
@@ -145,13 +158,14 @@ function addEntranceFront(context: WallContext): void {
   const { batches, facade, height } = context;
   const { windows, plaster, concrete, paint } = batches;
   const middle = facade.length / 2;
-  const glass = (u0: number, u1: number, y0: number, y1: number): void => addCell(batches, facade, u0, u1, y0, y1, GLASS_CELL, 0.06, onFloor(ROOMS.hall, 0.25), [0, facade.length]);
+  const glass = (u0: number, u1: number, y0: number, y1: number, room: RoomKind): void =>
+    addCell(batches, facade, u0, u1, y0, y1, GLASS_CELL, 0.06, onFloor(room, 0.25), [0, facade.length]);
   const bay = (facade.length - 1) / 4;
   for (let i = 0; i < 4; i++) {
     const u = 0.5 + i * bay;
-    glass(u + 0.06, u + bay - 0.06, 4.3, height - 0.35);
+    glass(u + 0.06, u + bay - 0.06, 4.3, height - 0.35, ROOMS.assembly);
     if (i === 1 || i === 2) addCell(batches, facade, u + 0.06, u + bay - 0.06, 0, 2.75, WHITE_DOOR_CELL, 0.06, onFloor(ROOMS.hall, 0), [0, facade.length]);
-    else glass(u + 0.06, u + bay - 0.06, 0.25, 2.75);
+    else glass(u + 0.06, u + bay - 0.06, 0.25, 2.75, ROOMS.hall);
     facade.box(plaster, u - 0.08, u + 0.08, 0, height - 0.3, 0, 0.12, context.trim);
   }
   facade.box(plaster, facade.length - 0.58, facade.length - 0.42, 0, height - 0.3, 0, 0.12, context.trim);
@@ -232,7 +246,9 @@ function addRibbons({ batches, facade, height, floors, seed, trim, isOpen }: Wal
       const u = 0.5 + bay * step;
       if (!isOpen(u + step / 2, 0.4)) continue;
       const cell = RIBBON_CELLS[Math.floor(randomFrom(seed, floor * 40 + bay) * 4)]!;
-      addCell(batches, facade, u + 0.05, u + step - 0.05, base, base + 1.8, cell, 0.05, ROOMS.classroom);
+      const [u0, u1] = [u + 0.05, u + step - 0.05];
+      if (floor === 0) addCell(batches, facade, u0, u1, base, base + 1.8, cell, 0.05, ROOMS.gym, [0, facade.length]);
+      else addCell(batches, facade, u0, u1, base, base + 1.8, cell, 0.05, ROOMS.classroom);
     }
   }
 }
@@ -240,6 +256,8 @@ function addRibbons({ batches, facade, height, floors, seed, trim, isOpen }: Wal
 export function layoutLandmarkWall(kind: WallKind, context: WallContext): void {
   const { batches, facade } = context;
   if (kind === "classes") addClasses(context);
+  else if (kind === "passage") addPassage(context);
+  else if (kind === "gym") addClasses(context, { room: ROOMS.gymFromYard, isOneRoom: true });
   else if (kind === "canteen") addClasses(context, { room: ROOMS.canteen });
   else if (kind === "toilet") addClasses(context, { room: ROOMS.toilet });
   else if (kind === "court") addCourtFront(context);

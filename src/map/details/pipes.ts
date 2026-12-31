@@ -6,28 +6,20 @@ import type { Vec3 } from "../MeshBatch";
 import { addBeam } from "../shapes";
 import type { SiteIndex } from "../SiteIndex";
 import { sweepTube } from "../sweepTube";
-import { GROUND, type PipeStop, PORTAL_HEIGHT, planPipes } from "./pipePath";
+import { jointCorners } from "./pipeJoint";
+import { LOOKS } from "./pipeLooks";
+import { type PipeStop, PORTAL_HEIGHT, planPipes } from "./pipePath";
 import type { PipeKind, PipeRoute } from "./pipeRoutes";
 
 type ElevationFn = (x: number, z: number) => number;
 
-interface PipeLook {
-  readonly radius: number;
-  readonly spacing: number;
-  readonly sides: number;
-  readonly colors: readonly THREE.Color[];
-}
-
-const LOOKS: Readonly<Record<PipeKind, PipeLook>> = {
-  main: { radius: 0.42, spacing: 1.04, sides: 12, colors: [new THREE.Color(0x6f655c), new THREE.Color(0x857b70)] },
-  yard: { radius: 0.29, spacing: 0.76, sides: 10, colors: [new THREE.Color(0xb9bdbe), new THREE.Color(0xa9adad)] },
-};
 const WHITEWASH = new THREE.Color(0xd0ccc1);
 const CONCRETE = new THREE.Color(0xa8a398);
 const RUSTY = new THREE.Color(0x5b4438);
 const STEEL = new THREE.Color(0x6f7f7c);
 const BAND = new THREE.Color(0x4b443e);
 const BAND_LENGTH = 0.09;
+const GROUND = -0.3;
 const CHAMBER_HEIGHT = 0.62;
 const LEG_GAP = 0.35;
 
@@ -88,7 +80,7 @@ export function addPipes(
   site: SiteIndex,
   getElevationAt: ElevationFn,
 ): void {
-  for (const { kind, stops, endHeights } of planPipes(routes, site)) {
+  for (const { kind, stops, joints } of planPipes(routes, site)) {
     const { radius, spacing, sides, colors } = LOOKS[kind];
     const batchAt = (x: number, z: number) => (kind === "main" ? chunks.at(x, z).concrete : chunks.at(x, z).paint);
     [-spacing / 2, spacing / 2].forEach((shift, tube) => {
@@ -97,15 +89,22 @@ export function addPipes(
         getElevationAt(stop.x, stop.z) + height,
         stop.z + stop.shiftZ * shift,
       ];
-      const corners: Vec3[] = [at(stops[0]!, endHeights[0])];
+      const [first, last] = joints.map((joint, i) => {
+        const [stop, next] = i === 0 ? [stops[0]!, stops[1]!] : [stops.at(-1)!, stops.at(-2)!];
+        const ground = getElevationAt(stop.x, stop.z);
+        if (joint) return jointCorners(kind, stop, next, joint, shift, ground);
+        return [Math.min(stop.height, next.height), stop.height, GROUND].map((height) => at(stop, height));
+      });
+      const corners: Vec3[] = [...first!].reverse();
       stops.forEach((stop, i) => {
+        if (i === 0 || i === stops.length - 1) return;
         const before = stops[i - 1];
         const after = stops[i + 1];
         if (before && before.height < stop.height) corners.push(at(stop, before.height));
         corners.push(at(stop, stop.height));
         if (after && after.height < stop.height) corners.push(at(stop, after.height));
       });
-      corners.push(at(stops.at(-1)!, endHeights[1]));
+      corners.push(...last!);
       sweepTube(batchAt, corners, radius, colors[tube]!, sides);
       if (kind === "yard") return;
       for (let i = 0; i + 1 < stops.length; i++) {
@@ -121,17 +120,18 @@ export function addPipes(
             from[1] + (to[1] - from[1]) * t,
             from[2] + (to[2] - from[2]) * t,
           ];
-          sweepTube(batchAt, [along(share), along(share + BAND_LENGTH / length)], radius * 1.03, BAND, sides);
+          sweepTube(batchAt, [along(share), along(share + BAND_LENGTH / length)], (radius * 1.03) / Math.cos(Math.PI / sides), BAND, sides);
         }
       }
     });
-    for (const stop of stops) {
+    stops.forEach((stop, i) => {
+      if ((i === 0 && joints[0]) || (i === stops.length - 1 && joints[1])) return;
       const legs = supportLegs(kind, stop);
-      if (!legs.every((leg) => site.isClearOfRoads(leg, LEG_GAP)) || !site.isClearOfShapes(stop, 0.3)) continue;
+      if (!legs.every((leg) => site.isClearOfRoads(leg, LEG_GAP)) || !site.isClearOfShapes(stop, 0.3)) return;
       addSupport(chunks, kind, stop, getElevationAt(stop.x, stop.z), site.solids);
-    }
-    for (const [stop, height] of [[stops[0]!, endHeights[0]], [stops.at(-1)!, endHeights[1]]] as const) {
-      if (height === GROUND) addChamber(chunks, kind, stop, getElevationAt(stop.x, stop.z), site.solids);
+    });
+    for (const [stop, joint] of [[stops[0]!, joints[0]], [stops.at(-1)!, joints[1]]] as const) {
+      if (!joint) addChamber(chunks, kind, stop, getElevationAt(stop.x, stop.z), site.solids);
     }
   }
 }
