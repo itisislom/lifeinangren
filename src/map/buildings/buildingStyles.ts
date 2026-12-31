@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import type { BuildingData } from "../../types";
-import { type Accent, type Door, type HousePalette, housePalette } from "./housePalettes";
+import type { BuildingData, BuildingLook } from "../../types";
+import { type Accent, type Door, type HousePalette, housePalette, plainWall, sectionLook } from "./housePalettes";
 
-export type FacadeKind = "sections" | "tower" | "kindergarten" | "plain";
+export type FacadeKind = BuildingLook["facade"];
 export type RoofKind = "flat" | "gable" | "hip";
 
 export interface BuildingStyle {
@@ -52,6 +52,8 @@ const PUBLIC_WALLS: Readonly<Record<string, number>> = {
 
 const KINDERGARTENS: ReadonlySet<string> = new Set(["way/211480637", "way/211480654", "way/317616353"]);
 
+const ROOFS = [0x9b9c98, 0x8d8f8d, BROWN_ROOF, 0xa3a39c, GREEN_ROOF, 0x96938b, RED_ROOF, 0xa9aaa5, BLUE_ROOF, 0x8f8a80] as const;
+
 const GABLE_ROOFS: Readonly<Record<string, number>> = {
   "11": PINK_ROOF,
   "23": BROWN_ROOF,
@@ -75,7 +77,15 @@ export function randomFrom(seed: number, index: number): number {
   return ((value ^ (value >>> 16)) >>> 0) / 0x100000000;
 }
 
-export function describeBuilding({ id, houseNumber, height }: BuildingData): BuildingSpec {
+function paletteOf({ facade, palette }: BuildingLook): HousePalette {
+  const base = housePalette("");
+  if (facade === "sections") return { ...base, ...sectionLook(palette) };
+  if (facade === "tower") return { ...base, ...(palette % 3 === 0 ? WARM_TOWER : TOWER) };
+  return { ...base, ...PUBLIC, wall: plainWall(palette) };
+}
+
+export function describeBuilding({ id, houseNumber, height, look }: BuildingData): BuildingSpec {
+  if (look) return { id, height, seed: hashString(id), style: toStyle(look.facade, look.roof, paletteOf(look), look.roof === "flat" ? FLAT_ROOF : ROOFS[look.palette % ROOFS.length]!) };
   const number = houseNumber ?? "";
   const isTower = height >= TOWER_HEIGHT;
   const isHouse = houseNumber !== null && height >= 12;
@@ -88,25 +98,24 @@ export function describeBuilding({ id, houseNumber, height }: BuildingData): Bui
   const roof: RoofKind = GABLE_ROOFS[number] && !isTower ? "gable" : HIP_ROOFS[id] ? "hip" : "flat";
   const roofColor =
     (roof === "gable" ? GABLE_ROOFS[number] : roof === "hip" ? HIP_ROOFS[id] : undefined) ?? FLAT_ROOF;
+  return { id, seed: hashString(id), height, style: toStyle(facade, roof, palette, roofColor) };
+}
+
+function toStyle(facade: FacadeKind, roof: RoofKind, palette: HousePalette, roofColor: number): BuildingStyle {
   return {
-    id,
-    seed: hashString(id),
-    height,
-    style: {
-      facade,
-      roof,
-      wall: new THREE.Color(palette.wall),
-      trim: new THREE.Color(palette.trim),
-      strip: new THREE.Color(palette.strip),
-      plinth: new THREE.Color(palette.plinth),
-      yard: new THREE.Color(palette.yard),
-      stair: new THREE.Color(palette.stair),
-      accent: palette.accent,
-      accentColor: new THREE.Color(palette.accentColor),
-      brick: palette.brick,
-      door: palette.door,
-      northEnd: palette.northEnd,
-      roofColor: new THREE.Color(roofColor),
-    },
+    facade,
+    roof,
+    wall: new THREE.Color(palette.wall),
+    trim: new THREE.Color(palette.trim),
+    strip: new THREE.Color(palette.strip),
+    plinth: new THREE.Color(palette.plinth),
+    yard: new THREE.Color(palette.yard),
+    stair: new THREE.Color(palette.stair),
+    accent: palette.accent,
+    accentColor: new THREE.Color(palette.accentColor),
+    brick: palette.brick,
+    door: palette.door,
+    northEnd: palette.northEnd,
+    roofColor: new THREE.Color(roofColor),
   };
 }

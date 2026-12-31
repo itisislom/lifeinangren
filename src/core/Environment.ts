@@ -83,8 +83,12 @@ export class Environment {
     this.shadowCenter.setScalar(Infinity);
   }
 
-  coverMap({ minX, maxX, minZ, maxZ }: Bounds): void {
-    const center = new THREE.Vector3((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
+  forgetNearShadow(): void {
+    this.shadowCenter.setScalar(Infinity);
+  }
+
+  coverMap({ minX, maxX, minZ, maxZ }: Bounds, level: number): void {
+    const center = new THREE.Vector3((minX + maxX) / 2, level, (minZ + maxZ) / 2);
     const corner = new THREE.Vector3((maxX - minX) / 2, 0, (maxZ - minZ) / 2);
     const mirrored = new THREE.Vector3(corner.x, 0, -corner.z);
     const reach = (axis: THREE.Vector3): number =>

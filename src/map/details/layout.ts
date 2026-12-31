@@ -115,7 +115,7 @@ export const DIRT_FIELDS: ReadonlyArray<ScenePoint & { readonly radius: number }
   { x: 212, z: -76, radius: 26 },
 ];
 
-export const PLAYGROUNDS: ReadonlyArray<ScenePoint & { readonly hasOwnSwing?: boolean }> = [
+export const PLAYGROUNDS: ReadonlyArray<ScenePoint & { readonly hasOwnSwing?: boolean; readonly seed?: number }> = [
   { x: 40, z: 120, hasOwnSwing: false },
   { x: -8, z: 150 },
   { x: 112, z: 62 },

@@ -3,7 +3,7 @@ import type { RoadData, ScenePoint } from "../types";
 import { chunkKey } from "./chunkKey";
 import { MARKING_LIFT } from "./mapConfig";
 import { MeshBatch, type Vec3 } from "./MeshBatch";
-import { distanceToLine } from "./roadGeometry";
+import { distanceToLine, nearestOnLine } from "./roadGeometry";
 
 type ElevationFn = (x: number, z: number) => number;
 
@@ -14,6 +14,7 @@ const DASH_PERIOD = 8;
 const SOLID_STEP = 4;
 const CENTER_GAP = 0.16;
 const MAX_CARRIAGEWAY_GAP = 5;
+const SIDEWAYS = 0.9;
 
 interface Station extends ScenePoint {
   readonly rightX: number;
@@ -40,11 +41,17 @@ function lengthOf({ points }: RoadData): number {
   return points.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - points[i]!.x, b.z - points[i]!.z), 0);
 }
 
-function innerOffset(road: RoadData, roads: readonly RoadData[], at: Station): number {
+function isBeside(at: Station, { points }: RoadData, distance: number): boolean {
+  const { x, z } = nearestOnLine(at, points);
+  return Math.abs((x - at.x) * at.rightX + (z - at.z) * at.rightZ) > distance * SIDEWAYS;
+}
+
+function innerOffset(road: RoadData, roads: readonly RoadData[], at: Station, isSplit: boolean): number {
   let spacing = Infinity;
   for (const other of roads) {
     if (other === road || other.highway !== road.highway) continue;
     const distance = distanceToLine(at, other.points);
+    if (isSplit && !isBeside(at, other, distance)) continue;
     if (distance > MAX_CARRIAGEWAY_GAP) spacing = Math.min(spacing, distance);
   }
   const isJoined = spacing < road.width;
@@ -64,6 +71,15 @@ export function buildRoadMarkings(
   material: THREE.Material,
   white: THREE.Color,
 ): THREE.Mesh[] {
+  return [...drawRoadMarkings(roads, getElevationAt, white)].flatMap(([key, batch]) => batch.build(material, `markings:${key}`) ?? []);
+}
+
+export function drawRoadMarkings(
+  roads: readonly RoadData[],
+  getElevationAt: ElevationFn,
+  white: THREE.Color,
+  isSplit = false,
+): Map<string, MeshBatch> {
   const batches = new Map<string, MeshBatch>();
   const major = roads.filter((road) => MARKED.has(road.highway));
 
@@ -91,8 +107,8 @@ export function buildRoadMarkings(
       const from = stationAt(road, s);
       const to = stationAt(road, Math.min(s + SOLID_STEP, length - 1e-6));
       if (!from || !to) continue;
-      const innerFrom = innerOffset(road, major, from);
-      const innerTo = innerOffset(road, major, to);
+      const innerFrom = innerOffset(road, major, from, isSplit);
+      const innerTo = innerOffset(road, major, to, isSplit);
       if (!isCovered(from, road, major) && !isCovered(to, road, major)) {
         addStroke(from, to, innerFrom, innerTo);
       }
@@ -105,9 +121,9 @@ export function buildRoadMarkings(
       const from = stationAt(road, s);
       const to = stationAt(road, s + DASH_LENGTH);
       if (!from || !to || isCovered(from, road, major) || isCovered(to, road, major)) continue;
-      const middle = (at: Station): number => (innerOffset(road, major, at) + outer) / 2;
+      const middle = (at: Station): number => (innerOffset(road, major, at, isSplit) + outer) / 2;
       addStroke(from, to, middle(from), middle(to));
     }
   }
-  return [...batches].flatMap(([key, batch]) => batch.build(material, `markings:${key}`) ?? []);
+  return batches;
 }

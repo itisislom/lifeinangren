@@ -26,12 +26,20 @@ export interface BuildingPolygon {
   readonly holes: ReadonlyArray<readonly ScenePoint[]>;
 }
 
+export interface BuildingLook {
+  readonly facade: "sections" | "tower" | "kindergarten" | "plain" | "blank";
+  readonly roof: "flat" | "gable" | "hip";
+  readonly palette: number;
+  readonly entranceEdge: number | null;
+}
+
 export interface BuildingData {
   readonly id: string;
   readonly kind: string;
   readonly houseNumber: string | null;
   readonly height: number;
   readonly polygons: readonly BuildingPolygon[];
+  readonly look?: BuildingLook;
 }
 
 export interface Bounds {

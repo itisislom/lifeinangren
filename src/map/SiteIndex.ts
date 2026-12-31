@@ -98,13 +98,13 @@ export class SiteIndex {
     );
   }
 
-  nearestClear({ x, z }: ScenePoint, margin: number): ScenePoint {
+  nearestClear({ x, z }: ScenePoint, margin: number, isAllowed: (point: ScenePoint) => boolean = () => true): ScenePoint {
     for (let distance = 0; distance < LANDING_REACH; distance += 1) {
       const steps = Math.max(1, Math.round(distance * 6));
       for (let i = 0; i < steps; i++) {
         const angle = (i / steps) * Math.PI * 2;
         const point = { x: x + Math.cos(angle) * distance, z: z + Math.sin(angle) * distance };
-        if (this.isClearOfShapes(point, margin)) return point;
+        if (this.isClearOfShapes(point, margin) && isAllowed(point)) return point;
       }
     }
     return { x, z };

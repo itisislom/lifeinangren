@@ -88,6 +88,28 @@ const HOUSES: Readonly<Record<string, HousePalette>> = {
 };
 const SMALL_HOUSE = house({ wall: 0xd0a184, yard: 0xd19c79, stair: 0xd9bca0 });
 
+const SECTION_LOOKS: ReadonlyArray<Partial<HousePalette>> = [
+  { ...CONCRETE, brick: 0.2 },
+  { ...PALE, accent: "dots", brick: 0.3, door: "blue" },
+  { ...ORANGE, brick: 0.15 },
+  { ...BEIGE, plinth: MAROON },
+  { ...CONCRETE, accent: "panels", accentColor: GREEN, brick: 0.3, door: "green" },
+  { ...PALE, yard: 0xc5cec1, accent: "diamonds", door: "blue" },
+  { ...BEIGE, wall: 0xcfa77a, yard: 0xc99a88, stair: 0xd0ab7e, brick: 0.4 },
+  { ...CONCRETE, yard: 0xbdb39c, accent: "panels", accentColor: TEAL, door: "teal" },
+  { ...PALE, wall: 0xd2cbb8, stair: 0xa3bccb, brick: 0.45 },
+  { ...ORANGE, wall: 0xd2a683, yard: 0xd4a983, stair: WHITE, accent: "dots" },
+];
+const PLAIN_WALLS = [0xd3cbb6, 0xc9c4b8, 0xd8cfae, 0xc8a98a, 0xb9b6ac, 0xd9d3c4, 0xbfc7c4, 0xcdb48c, 0xb98f78, 0xdedacd];
+
+export function sectionLook(index: number): Partial<HousePalette> {
+  return SECTION_LOOKS[index % SECTION_LOOKS.length]!;
+}
+
+export function plainWall(index: number): number {
+  return PLAIN_WALLS[index % PLAIN_WALLS.length]!;
+}
+
 export function housePalette(number: string): HousePalette {
   return HOUSES[number] ?? (number.startsWith("39") ? SMALL_HOUSE : BASE);
 }

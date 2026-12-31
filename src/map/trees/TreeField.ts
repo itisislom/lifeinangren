@@ -5,89 +5,140 @@ import { bakeFarViews } from "./farViews";
 import { createLeaves, createTrunk } from "./treeGeometry";
 import { TREE_KINDS, type TreeName } from "./treeKinds";
 import { addDistanceFade, type FadeRange, scaleRange } from "./distanceFade";
-import type { PlacedTree } from "./treeSpots";
-
-type ElevationFn = (x: number, z: number) => number;
+import type { TreeRows } from "./composeTrees";
 
 const NEAR: FadeRange = { appears: [-2, -1], leaves: [46, 58] };
 const MIDDLE: FadeRange = { appears: [34, 46], leaves: [134, 150] };
-const FAR: FadeRange = { appears: [118, 134], leaves: [9000, 9001] };
+const FAR: FadeRange = { appears: [118, 134], leaves: [2000, 2200] };
 const FAR_BUSH: FadeRange = { appears: [66, 74], leaves: [180, 220] };
 const BUSH_FACTOR = 0.55;
-const REFRESH_DISTANCE = 3;
+const REFRESH_DISTANCES = [3, 6, 20] as const;
 const FULL_LEVEL = 1;
+const FIRST_CAPACITY = 256;
+const GROWTH = 1.5;
+const MATRIX = 16;
+const COLOR = 3;
 
 interface Level {
   readonly range: FadeRange;
-  readonly matrices: THREE.InstancedBufferAttribute;
-  readonly colors: THREE.InstancedBufferAttribute;
+  readonly refreshDistance: number;
   readonly meshes: readonly THREE.InstancedMesh[];
+  matrices: THREE.InstancedBufferAttribute;
+  colors: THREE.InstancedBufferAttribute;
+  lastX: number;
+  lastZ: number;
+}
+
+interface Patch extends TreeRows {
+  readonly count: number;
+  readonly x: number;
+  readonly z: number;
+  readonly reach: number;
 }
 
 interface Grove {
-  readonly count: number;
-  readonly matrices: Float32Array;
-  readonly colors: Float32Array;
+  readonly name: TreeName;
+  readonly patches: Map<string, Patch>;
   readonly levels: readonly Level[];
+}
+
+export interface KindRows extends TreeRows {
+  readonly name: TreeName;
+}
+
+function createRows(count: number, size: number): THREE.InstancedBufferAttribute {
+  return new THREE.InstancedBufferAttribute(new Float32Array(count * size), size).setUsage(THREE.DynamicDrawUsage);
+}
+
+function useRows({ meshes, matrices, colors }: Level): void {
+  meshes.forEach((mesh, i) => {
+    mesh.instanceMatrix = matrices;
+    if (i === 0) mesh.instanceColor = colors;
+  });
 }
 
 function createLevel(
   parts: ReadonlyArray<readonly [THREE.BufferGeometry | null, THREE.Material]>,
-  count: number,
   range: FadeRange,
+  refreshDistance: number,
   castShadow: boolean,
   receiveShadow: boolean,
   name: string,
 ): Level {
-  const matrices = new THREE.InstancedBufferAttribute(new Float32Array(count * 16), 16).setUsage(THREE.DynamicDrawUsage);
-  const colors = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage);
   const meshes = parts.flatMap(([geometry, material], i) => {
     if (!geometry) return [];
     const mesh = new THREE.InstancedMesh(geometry, material, 0);
-    mesh.instanceMatrix = matrices;
-    if (i === 0) mesh.instanceColor = colors;
     mesh.name = `${name}:${i}`;
     mesh.frustumCulled = false;
     mesh.castShadow = castShadow;
     mesh.receiveShadow = receiveShadow;
     return [mesh];
   });
-  return { range, matrices, colors, meshes };
+  const level = {
+    range,
+    refreshDistance,
+    meshes,
+    matrices: createRows(FIRST_CAPACITY, MATRIX),
+    colors: createRows(FIRST_CAPACITY, COLOR),
+    lastX: Infinity,
+    lastZ: Infinity,
+  };
+  useRows(level);
+  return level;
 }
 
-function fill(grove: Grove, { matrices, colors, meshes }: Level, isShown: (x: number, z: number) => boolean): void {
+function ensureRoom(level: Level, count: number): void {
+  if (level.matrices.count >= count) return;
+  const capacity = Math.ceil(count * GROWTH);
+  for (const mesh of level.meshes) mesh.dispose();
+  level.matrices = createRows(capacity, MATRIX);
+  level.colors = createRows(capacity, COLOR);
+  useRows(level);
+}
+
+function fill({ patches }: Grove, level: Level, x: number, z: number, from: number, to: number): void {
+  const near = [...patches.values()].filter((patch) => Math.hypot(patch.x - x, patch.z - z) - patch.reach < to);
+  ensureRoom(level, near.reduce((sum, { count }) => sum + count, 0));
+  const matrices = level.matrices.array;
+  const colors = level.colors.array;
   let count = 0;
-  for (let i = 0; i < grove.count; i++) {
-    if (!isShown(grove.matrices[i * 16 + 12]!, grove.matrices[i * 16 + 14]!)) continue;
-    for (let k = 0; k < 16; k++) matrices.array[count * 16 + k] = grove.matrices[i * 16 + k]!;
-    for (let k = 0; k < 3; k++) colors.array[count * 3 + k] = grove.colors[i * 3 + k]!;
-    count++;
+  for (const patch of near) {
+    for (let i = 0; i < patch.count; i++) {
+      const distance = Math.hypot(patch.matrices[i * MATRIX + 12]! - x, patch.matrices[i * MATRIX + 14]! - z);
+      if (distance <= from || distance >= to) continue;
+      for (let k = 0; k < MATRIX; k++) matrices[count * MATRIX + k] = patch.matrices[i * MATRIX + k]!;
+      for (let k = 0; k < COLOR; k++) colors[count * COLOR + k] = patch.colors[i * COLOR + k]!;
+      count++;
+    }
   }
-  for (const mesh of meshes) mesh.count = count;
-  for (const attribute of [matrices, colors]) {
+  for (const mesh of level.meshes) mesh.count = count;
+  for (const attribute of [level.matrices, level.colors]) {
     attribute.clearUpdateRanges();
     attribute.addUpdateRange(0, count * attribute.itemSize);
     attribute.needsUpdate = true;
   }
 }
 
+function toPatch({ matrices, colors }: TreeRows): Patch {
+  const count = matrices.length / MATRIX;
+  let [minX, maxX, minZ, maxZ] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i < count; i++) {
+    minX = Math.min(minX, matrices[i * MATRIX + 12]!);
+    maxX = Math.max(maxX, matrices[i * MATRIX + 12]!);
+    minZ = Math.min(minZ, matrices[i * MATRIX + 14]!);
+    maxZ = Math.max(maxZ, matrices[i * MATRIX + 14]!);
+  }
+  return { matrices, colors, count, x: (minX + maxX) / 2, z: (minZ + maxZ) / 2, reach: Math.hypot(maxX - minX, maxZ - minZ) / 2 };
+}
+
 export class TreeField {
   readonly group = new THREE.Group();
-  private readonly groves: Grove[];
-  private readonly lastPosition = new THREE.Vector3(Infinity, 0, Infinity);
+  private readonly groves: readonly Grove[];
 
-  constructor(
-    trees: readonly PlacedTree[],
-    barkMap: THREE.Texture,
-    createBark: () => THREE.MeshStandardMaterial,
-    renderer: THREE.WebGLRenderer,
-    getElevationAt: ElevationFn,
-  ) {
+  constructor(barkMap: THREE.Texture, createBark: () => THREE.MeshStandardMaterial, renderer: THREE.WebGLRenderer) {
     const leafMap = createLeafTexture();
     this.group.name = "trees";
-    this.groves = (Object.keys(TREE_KINDS) as TreeName[]).flatMap((name, seed) => {
-      const own = trees.filter((tree) => tree.name === name);
-      if (own.length === 0) return [];
+    this.groves = (Object.keys(TREE_KINDS) as TreeName[]).map((name, seed) => {
       const kind = TREE_KINDS[name];
       const nearLeaves = createLeaves(kind, kind.cards[0], kind.cardSize[0], 41 + seed);
       const middleLeaves = createLeaves(kind, kind.cards[1], kind.cardSize[1], 41 + seed);
@@ -102,69 +153,55 @@ export class TreeField {
         return material;
       };
       const leaves = (range: FadeRange) => faded(createFoliageMaterial(leafMap, true), range);
+      const [nearStep, middleStep, farStep] = REFRESH_DISTANCES;
       const levels = [
-        createLevel([[nearLeaves, leaves(near)], [trunk, faded(createBark(), near)]], own.length, near, true, true, `${name}:near`),
+        createLevel([[nearLeaves, leaves(near)], [trunk, faded(createBark(), near)]], near, nearStep, true, true, `${name}:near`),
         createLevel(
           [[middleLeaves, leaves(middle)], [createTrunk(kind, 5), faded(createBark(), middle)]],
-          own.length,
           middle,
+          middleStep,
           !isBush,
           !isBush,
           `${name}:middle`,
         ),
-        createLevel(
-          [[createFarQuad(kind.size), faded(createFarMaterial(farViews, kind.size[0]), far)]],
-          own.length,
-          far,
-          false,
-          true,
-          `${name}:far`,
-        ),
+        createLevel([[createFarQuad(kind.size), faded(createFarMaterial(farViews, kind.size[0]), far)]], far, farStep, false, true, `${name}:far`),
       ];
       for (const level of levels) this.group.add(...level.meshes);
-      return [{ ...this.placeAll(own, getElevationAt), levels }];
+      return { name, patches: new Map(), levels };
     });
   }
 
+  addPatch(key: string, rows: readonly KindRows[]): void {
+    for (const { name, matrices, colors } of rows) {
+      if (matrices.length === 0) continue;
+      this.groves.find((grove) => grove.name === name)?.patches.set(key, toPatch({ matrices, colors }));
+    }
+    this.forgetViewer();
+  }
+
+  removePatch(key: string): void {
+    for (const { patches } of this.groves) patches.delete(key);
+    this.forgetViewer();
+  }
+
   update({ x, z }: THREE.Vector3): void {
-    if (Math.hypot(x - this.lastPosition.x, z - this.lastPosition.z) < REFRESH_DISTANCE) return;
-    this.lastPosition.set(x, 0, z);
     for (const grove of this.groves) {
       for (const level of grove.levels) {
         const { appears, leaves } = level.range;
-        fill(grove, level, (treeX, treeZ) => {
-          const distance = Math.hypot(treeX - x, treeZ - z);
-          return distance > appears[0] - REFRESH_DISTANCE && distance < leaves[1] + REFRESH_DISTANCE;
-        });
+        const { refreshDistance } = level;
+        if (Math.hypot(x - level.lastX, z - level.lastZ) < refreshDistance) continue;
+        level.lastX = x;
+        level.lastZ = z;
+        fill(grove, level, x, z, appears[0] - refreshDistance, leaves[1] + refreshDistance);
       }
     }
   }
 
-  showAll(): void {
-    for (const grove of this.groves) grove.levels.forEach((level, rank) => fill(grove, level, () => rank === FULL_LEVEL));
+  showAll({ x, z }: { readonly x: number; readonly z: number }, reach: number): void {
+    for (const grove of this.groves) grove.levels.forEach((level, rank) => fill(grove, level, x, z, -1, rank === FULL_LEVEL ? reach : -1));
   }
 
   forgetViewer(): void {
-    this.lastPosition.setScalar(Infinity);
-  }
-
-  private placeAll(trees: readonly PlacedTree[], getElevationAt: ElevationFn): Omit<Grove, "levels"> {
-    const matrices = new Float32Array(trees.length * 16);
-    const colors = new Float32Array(trees.length * 3);
-    const matrix = new THREE.Matrix4();
-    const turn = new THREE.Quaternion();
-    const position = new THREE.Vector3();
-    const scale = new THREE.Vector3();
-    trees.forEach((tree, i) => {
-      turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, tree.yaw);
-      position.set(tree.x, getElevationAt(tree.x, tree.z), tree.z);
-      scale.set(tree.scale, tree.scale * tree.stretch, tree.scale);
-      matrix.compose(position, turn, scale).toArray(matrices, i * 16);
-      const light = 0.78 + tree.shade * 0.4;
-      colors[i * 3] = light * (0.86 + ((tree.shade * 7.3) % 1) * 0.3);
-      colors[i * 3 + 1] = light;
-      colors[i * 3 + 2] = light * (0.8 + ((tree.shade * 3.7) % 1) * 0.25);
-    });
-    return { count: trees.length, matrices, colors };
+    for (const { levels } of this.groves) for (const level of levels) level.lastX = Infinity;
   }
 }

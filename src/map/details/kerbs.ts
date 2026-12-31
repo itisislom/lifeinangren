@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import type { RoadData } from "../../types";
 import type { ChunkedBatches } from "../ChunkedBatches";
 import type { RoadCorner } from "../roadCorners";
 import { addBeam } from "../shapes";
@@ -14,9 +15,9 @@ const LONGEST = 5;
 
 const WHITE = new THREE.Color(0xcfccc2);
 
-export function addKerbs(chunks: ChunkedBatches, site: SiteIndex, corners: readonly RoadCorner[], getElevationAt: ElevationFn): void {
+export function addKerbs(chunks: ChunkedBatches, site: SiteIndex, corners: readonly RoadCorner[], getElevationAt: ElevationFn, isKerbed?: (road: RoadData) => boolean): void {
   const top = (x: number, z: number): [number, number, number] => [x, getElevationAt(x, z) + KERB_LIFT, z];
-  for (const line of kerbLines(site, corners, KERB_WIDTH / 2)) {
+  for (const line of kerbLines(site, corners, KERB_WIDTH / 2, isKerbed)) {
     for (let i = 0; i + 1 < line.length; i++) {
       const from = line[i]!;
       const to = line[i + 1]!;

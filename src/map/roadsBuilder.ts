@@ -12,20 +12,42 @@ function midpoint(a: ScenePoint, b: ScenePoint): ScenePoint {
   return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
 }
 
-class RoadSurface {
+export function flatGeometry(positions: readonly number[]): THREE.BufferGeometry {
+  const normals = new Float32Array(positions.length);
+  for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
+  const uvs = new Float32Array((positions.length / 3) * 2);
+  for (let i = 0; i < uvs.length / 2; i++) {
+    uvs[i * 2] = positions[i * 3]!;
+    uvs[i * 2 + 1] = -positions[i * 3 + 2]!;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  return geometry;
+}
+
+export class RoadSurface {
   private readonly chunks = new Map<string, number[]>();
 
   constructor(
     private readonly getElevationAt: ElevationFn,
     private readonly lift: number,
+    private readonly wantedChunk: string | null = null,
+    private readonly maxEdge = ROAD_MAX_EDGE,
   ) {}
 
+  get layers(): ReadonlyMap<string, readonly number[]> {
+    return this.chunks;
+  }
+
   addTriangle(anchor: ScenePoint, a: ScenePoint, b: ScenePoint, c: ScenePoint): void {
+    if (this.wantedChunk !== null && chunkKey(anchor) !== this.wantedChunk) return;
     const ab = Math.hypot(b.x - a.x, b.z - a.z);
     const bc = Math.hypot(c.x - b.x, c.z - b.z);
     const ca = Math.hypot(a.x - c.x, a.z - c.z);
     const longest = Math.max(ab, bc, ca);
-    if (longest <= ROAD_MAX_EDGE) {
+    if (longest <= this.maxEdge) {
       this.pushTriangle(anchor, a, b, c);
     } else if (longest === ab) {
       const middle = midpoint(a, b);
@@ -74,18 +96,7 @@ class RoadSurface {
 
   buildMeshes(material: THREE.Material, name: string): THREE.Mesh[] {
     return [...this.chunks].map(([key, positions]) => {
-      const normals = new Float32Array(positions.length);
-      for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
-      const uvs = new Float32Array((positions.length / 3) * 2);
-      for (let i = 0; i < uvs.length / 2; i++) {
-        uvs[i * 2] = positions[i * 3]!;
-        uvs[i * 2 + 1] = -positions[i * 3 + 2]!;
-      }
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-      geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-      geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-      const mesh = new THREE.Mesh(geometry, material);
+      const mesh = new THREE.Mesh(flatGeometry(positions), material);
       mesh.name = `${name}:${key}`;
       mesh.receiveShadow = true;
       return mesh;
@@ -156,6 +167,15 @@ export function buildRoads(
   corners: ReadonlyArray<readonly ScenePoint[]> = [],
 ): THREE.Mesh[] {
   const surface = new RoadSurface(getElevationAt, lift);
+  layRoads(surface, roads, corners);
+  return surface.buildMeshes(material, name);
+}
+
+export function layRoads(
+  surface: RoadSurface,
+  roads: readonly RoadData[],
+  corners: ReadonlyArray<readonly ScenePoint[]> = [],
+): void {
   for (const { points, width } of roads) {
     for (let i = 0; i + 1 < points.length; i++) {
       addSegment(surface, points[i]!, points[i + 1]!, width / 2);
@@ -164,7 +184,6 @@ export function buildRoads(
   }
   addJunctions(surface, roads);
   for (const corner of corners) surface.addArea(corner);
-  return surface.buildMeshes(material, name);
 }
 
 export function buildAreas(

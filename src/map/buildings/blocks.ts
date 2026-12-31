@@ -10,6 +10,7 @@ const SECTIONS_PER_BLOCK = 3;
 const FOUNDATION_DEPTH = 0.5;
 const FLOOR_ABOVE_GROUND = 0.03;
 const PROBE_STEP = 5;
+const DOOR_WALL_SHARE = 0.55;
 
 export interface Block {
   readonly ring: readonly ScenePoint[];
@@ -57,8 +58,23 @@ function levels(ring: readonly ScenePoint[], getElevationAt: ElevationFn): Pick<
   return { floorY: max + FLOOR_ABOVE_GROUND, bottomY: min - FOUNDATION_DEPTH };
 }
 
+function doorEdge(ring: readonly ScenePoint[], cost: (point: ScenePoint) => number): number {
+  const lengths = ring.map((a, i) => Math.hypot(ring[(i + 1) % ring.length]!.x - a.x, ring[(i + 1) % ring.length]!.z - a.z));
+  const longest = Math.max(...lengths);
+  let best = -1;
+  let bestCost = Infinity;
+  ring.forEach((a, i) => {
+    if (lengths[i]! < longest * DOOR_WALL_SHARE) return;
+    const value = cost(mix(a, ring[(i + 1) % ring.length]!, 0.5));
+    if (best >= 0 && value >= bestCost) return;
+    best = i;
+    bestCost = value;
+  });
+  return best;
+}
+
 export function toBlocks(
-  { polygons, houseNumber }: BuildingData,
+  { polygons, houseNumber, look }: BuildingData,
   { style }: BuildingSpec,
   getElevationAt: ElevationFn,
   streetSideCost: (point: ScenePoint) => number,
@@ -67,8 +83,8 @@ export function toBlocks(
   return polygons.flatMap((polygon) => {
     const ring = oriented(polygon.outer, 1);
     const holes = polygon.holes.map((hole) => oriented(hole, -1));
-    if (ring.length !== 4 || style.facade === "plain" || style.facade === "kindergarten") {
-      return [{ ring, holes, edges: null, sections: 1, entranceEdge: -1, ...levels(ring, getElevationAt) }];
+    if (ring.length !== 4 || (style.facade !== "sections" && style.facade !== "tower")) {
+      return [{ ring, holes, edges: null, sections: 1, entranceEdge: look ? (look.entranceEdge ?? doorEdge(ring, streetSideCost)) : -1, ...levels(ring, getElevationAt) }];
     }
     const sideOf = (i: number): number =>
       Math.hypot(ring[(i + 1) % 4]!.x - ring[i]!.x, ring[(i + 1) % 4]!.z - ring[i]!.z);
@@ -82,7 +98,7 @@ export function toBlocks(
     const isFrontEntrance = yard
       ? (front.x - back.x) * yard.x + (front.z - back.z) * yard.z > 0
       : streetSideCost(front) <= streetSideCost(back);
-    const entranceEdge = isFrontEntrance ? 0 : 2;
+    const entranceEdge = look?.entranceEdge ?? (isFrontEntrance ? 0 : 2);
     return Array.from({ length: count }, (_, i): Block => {
       const from = Math.round((total * i) / count);
       const to = Math.round((total * (i + 1)) / count);

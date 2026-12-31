@@ -1,4 +1,4 @@
-import type { ScenePoint } from "../types";
+import type { Bounds, ScenePoint } from "../types";
 import { isInsideRing } from "./ringGeometry";
 
 interface Wall {
@@ -25,6 +25,12 @@ const CELL_SIZE = 6;
 const REACH = 1;
 const ROW = 4096;
 const PASSES = 4;
+const WALL_FIELDS = 5;
+
+export interface SolidsCopy {
+  readonly walls: Float32Array;
+  readonly platforms: ReadonlyArray<{ readonly ring: readonly ScenePoint[]; readonly top: number }>;
+}
 
 function cellIndex(value: number): number {
   return Math.floor(value / CELL_SIZE) + ROW / 2;
@@ -55,6 +61,36 @@ export class CollisionWorld {
     for (const cell of touched) cell.walls.push(wall);
   }
 
+  copyWithin({ minX, maxX, minZ, maxZ }: Bounds): SolidsCopy {
+    const walls = new Set<Wall>();
+    const platforms = new Set<Platform>();
+    for (const cell of this.cells.values()) {
+      for (const wall of cell.walls) {
+        const { ax, az, dx, dz, radius } = wall;
+        const isNear =
+          Math.min(ax, ax + dx) - radius < maxX && Math.max(ax, ax + dx) + radius > minX &&
+          Math.min(az, az + dz) - radius < maxZ && Math.max(az, az + dz) + radius > minZ;
+        if (isNear) walls.add(wall);
+      }
+      for (const platform of cell.platforms) {
+        if (platform.ring.some(({ x, z }) => x > minX && x < maxX && z > minZ && z < maxZ)) platforms.add(platform);
+      }
+    }
+    return {
+      walls: Float32Array.from([...walls].flatMap(({ ax, az, dx, dz, radius }) => [ax, az, ax + dx, az + dz, radius])),
+      platforms: [...platforms].map(({ ring, top }) => ({ ring, top })),
+    };
+  }
+
+  static restore({ walls, platforms }: SolidsCopy): CollisionWorld {
+    const world = new CollisionWorld();
+    for (let i = 0; i < walls.length; i += WALL_FIELDS) {
+      world.addWall({ x: walls[i]!, z: walls[i + 1]! }, { x: walls[i + 2]!, z: walls[i + 3]! }, walls[i + 4]!);
+    }
+    for (const { ring, top } of platforms) world.addPlatform(ring, top);
+    return world;
+  }
+
   addRing(ring: readonly ScenePoint[]): void {
     ring.forEach((point, i) => this.addWall(point, ring[(i + 1) % ring.length]!));
   }
@@ -69,7 +105,8 @@ export class CollisionWorld {
     const touched = new Set<Cell>();
     this.visit(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), touched);
     const edges = ring.map((point, i) => createWall(point, ring[(i + 1) % ring.length]!, 0));
-    for (const cell of touched) cell.platforms.push({ edges, ring, top });
+    const platform = { edges, ring, top };
+    for (const cell of touched) cell.platforms.push(platform);
   }
 
   groundAt(point: ScenePoint, terrain: number): number {

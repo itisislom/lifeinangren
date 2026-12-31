@@ -219,7 +219,8 @@ export function addPlaygrounds(
   getElevationAt: ElevationFn,
 ): number {
   let placed = 0;
-  centers.forEach((center, index) => {
+  centers.forEach((center, order) => {
+    const index = center.seed ?? order;
     ITEMS.forEach(([radius, add, turn], i) => {
       const angle = (i / ITEMS.length) * Math.PI * 2 + index;
       const wanted = { x: center.x + Math.cos(angle) * 6.5, z: center.z + Math.sin(angle) * 6.5 };

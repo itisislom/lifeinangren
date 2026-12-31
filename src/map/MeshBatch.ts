@@ -13,6 +13,10 @@ export class MeshBatch {
   private readonly colors: number[] = [];
   private readonly indices: number[] = [];
 
+  get isEmpty(): boolean {
+    return this.indices.length === 0;
+  }
+
   polygon(corners: readonly Vec3[], uvs: readonly Uv[], color: THREE.Color): void {
     const [a, b, c] = corners as readonly [Vec3, Vec3, Vec3];
     edgeA.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -62,7 +66,7 @@ export class MeshBatch {
   }
 
   build(material: THREE.Material, name: string): THREE.Mesh | null {
-    if (this.indices.length === 0) return null;
+    if (this.isEmpty) return null;
     const mesh = new THREE.Mesh(this.toGeometry(), material);
     mesh.name = name;
     return mesh;

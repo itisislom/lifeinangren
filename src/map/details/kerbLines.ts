@@ -19,6 +19,7 @@ const YARD_ROAD = "service";
 const CIRCLE_STEPS = 48;
 const END_REACH = 0.5;
 const CORNER_REACH = 20;
+const KERBED_REACH = 1;
 
 interface Strip {
   readonly owner: RoadData;
@@ -193,15 +194,24 @@ function withoutScraps(lines: readonly KerbLine[]): KerbLine[] {
     .map(({ line }) => line);
 }
 
-export function kerbLines(site: SiteIndex, corners: readonly RoadCorner[], out: number): KerbLine[] {
+export function kerbLines(
+  site: SiteIndex,
+  corners: readonly RoadCorner[],
+  out: number,
+  isKerbed: (road: RoadData) => boolean = () => true,
+): KerbLine[] {
   const nodes = sharedNodes(site.roads);
   const roads = toStrips(site.roads, nodes);
   const paths = toStrips(site.paths, new Map());
+  const kerbed = site.roads.filter(isKerbed);
+  const isAll = kerbed.length === site.roads.length;
+  const besideKerbed = (point: ScenePoint): boolean =>
+    isAll || kerbed.some(({ points, width }) => distanceToLine(point, points) < width / 2 + KERBED_REACH);
   const curves = [
-    ...roadSides(site.roads, out),
-    ...junctionRims(nodes.values(), out),
-    ...endRims(site.roads, roads, out),
-    ...cornerRims(corners, out),
+    ...roadSides(kerbed, out),
+    ...junctionRims([...nodes.values()].filter(({ point }) => besideKerbed(point)), out),
+    ...endRims(kerbed, roads, out),
+    ...cornerRims(corners.filter(({ arc }) => besideKerbed(arc[0]!)), out),
   ];
   const lines = curves.flatMap(({ line, owner, outward }) =>
     cut(line, (from, to) => {

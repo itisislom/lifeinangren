@@ -3,7 +3,6 @@ import type { Obstacle } from "../car/carCollision";
 import type { Bounds, RoadData, ScenePoint } from "../types";
 import { AREA_LIFT, COURT_LIFT, PATH_LIFT, ROAD_LIFT } from "./mapConfig";
 import { isInsideRing } from "./ringGeometry";
-import type { SiteIndex } from "./SiteIndex";
 
 const CELL_SIZE = 8;
 const ROW = 4096;
@@ -17,7 +16,7 @@ const COURT = { lift: COURT_LIFT, grip: 0.86, drag: 0.004 };
 const DIRT = { lift: 0, grip: 0.62, drag: 0.02 };
 const GRASS = { lift: 0, grip: 0.55, drag: 0.04 };
 
-type Cover = typeof ROAD;
+export type Cover = typeof ROAD;
 
 interface Strip {
   readonly a: ScenePoint;
@@ -96,44 +95,54 @@ function edgeWalls({ minX, maxX, minZ, maxZ }: Bounds): Obstacle[] {
   ];
 }
 
-export interface DriveSite {
-  readonly site: SiteIndex;
+export interface CoverPlan {
+  readonly roads: readonly RoadData[];
+  readonly paths: readonly RoadData[];
   readonly corners: ReadonlyArray<readonly ScenePoint[]>;
   readonly areas: ReadonlyArray<readonly ScenePoint[]>;
-  readonly court: readonly ScenePoint[];
-  readonly dirt: ReadonlyArray<ScenePoint & { readonly radius: number }>;
+  readonly court?: readonly ScenePoint[];
+  readonly dirt?: ReadonlyArray<ScenePoint & { readonly radius: number }>;
+}
+
+export type CoverFn = (point: ScenePoint) => Cover | null;
+
+export function createCover({ roads, paths, corners, areas, court, dirt = [] }: CoverPlan): CoverFn {
+  const streets = new StripIndex(roads);
+  const lanes = new StripIndex(paths);
+  const rounded = new RingIndex(corners);
+  const paved = new RingIndex(areas);
+  const field = new RingIndex(court ? [court] : []);
+  return (point) => {
+    const { x, z } = point;
+    if (streets.covers(x, z) || rounded.covers(point)) return ROAD;
+    if (lanes.covers(x, z)) return PATH;
+    if (field.covers(point)) return COURT;
+    if (paved.covers(point)) return AREA;
+    return dirt.some((spot) => Math.hypot(spot.x - x, spot.z - z) < spot.radius) ? DIRT : null;
+  };
+}
+
+export interface DriveSite {
   readonly bounds: Bounds;
+  coverAt(point: ScenePoint): Cover | null;
+  groundAt(point: ScenePoint, terrain: number): number;
+  wallsNear(point: ScenePoint, reach: number, climbable: number): Obstacle[];
   getElevationAt(x: number, z: number): number;
 }
 
-export function createDriveSurface({ site, corners, areas, court, dirt, bounds, getElevationAt }: DriveSite): CarSurface {
-  const { solids } = site;
-  const roads = new StripIndex(site.roads);
-  const paths = new StripIndex(site.paths);
-  const rounded = new RingIndex(corners);
-  const paved = new RingIndex(areas);
-  const field = new RingIndex([court]);
+export function createDriveSurface(site: DriveSite): CarSurface {
+  const { bounds } = site;
   const edges = edgeWalls(bounds);
-
-  const coverAt = (point: ScenePoint): Cover => {
-    const { x, z } = point;
-    if (roads.covers(x, z) || rounded.covers(point)) return ROAD;
-    if (paths.covers(x, z)) return PATH;
-    if (field.covers(point)) return COURT;
-    if (paved.covers(point)) return AREA;
-    return dirt.some((spot) => Math.hypot(spot.x - x, spot.z - z) < spot.radius) ? DIRT : GRASS;
-  };
-
   return {
     surfaceAt(x, z): SurfaceSample {
       const point = { x, z };
-      const { lift, grip, drag } = coverAt(point);
-      const height = getElevationAt(x, z) + lift;
-      const top = solids.groundAt(point, height);
+      const { lift, grip, drag } = site.coverAt(point) ?? GRASS;
+      const height = site.getElevationAt(x, z) + lift;
+      const top = site.groundAt(point, height);
       return { height: top - height < CLIMBABLE ? top : height, grip, drag };
     },
     obstaclesNear(x, z, reach): readonly Obstacle[] {
-      const walls = solids.wallsNear({ x, z }, reach, getElevationAt(x, z) + CLIMBABLE);
+      const walls = site.wallsNear({ x, z }, reach, site.getElevationAt(x, z) + CLIMBABLE);
       const isNearEdge =
         x - reach < bounds.minX + EDGE_MARGIN ||
         x + reach > bounds.maxX - EDGE_MARGIN ||

@@ -4,7 +4,7 @@ import type { Terrace } from "./terraces";
 
 const ELEVATION_PATH = "data/elevation.json";
 
-function isHeightGrid(value: unknown): value is HeightGrid {
+export function isHeightGrid(value: unknown): value is HeightGrid {
   if (typeof value !== "object" || value === null) return false;
   const grid = value as Partial<Record<keyof HeightGrid, unknown>>;
   const { originX, originZ, cellSize, cols, rows, heights } = grid;

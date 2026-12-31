@@ -36,10 +36,11 @@ function addFacades(context: FacadeContext): void {
     ring.forEach((from, i) => {
       const facade = new Facade(from, ring[(i + 1) % ring.length]!, block.floorY);
       const salt = (ringIndex * 10 + i) * SIDE_SALT + Math.round(Math.abs(from.x) + Math.abs(from.z));
-      const isYardSide = i === block.entranceEdge;
+      const isYardSide = ringIndex === 0 && i === block.entranceEdge;
       const isGreyEnd = kind === "tower" && accent !== "none" && facade.length < TOWER_END;
       addWalls(context, facade, (kind === "sections" && isYardSide) || isGreyEnd ? yard : wall);
-      if (kind === "plain") layoutPlain(context, facade, salt);
+      if (kind === "blank") return;
+      if (kind === "plain") layoutPlain(context, facade, salt, isYardSide);
       else if (kind === "kindergarten") layoutKindergarten(context, facade, salt);
       else if (kind === "tower") layoutTower(context, facade, isYardSide, salt);
       else if (block.edges?.[i] === "joint") return;
@@ -60,19 +61,23 @@ export interface BuildingSurroundings {
   readonly solids: CollisionWorld;
 }
 
+export function createStreetSideCost(roads: readonly RoadData[]): (point: ScenePoint) => number {
+  const yardRoads = roads.filter((road) => YARD_ROADS.has(road.highway));
+  const streets = roads.filter((road) => STREETS.has(road.highway));
+  const nearest = (point: ScenePoint, lines: readonly RoadData[]): number =>
+    Math.min(...lines.map((road) => distanceToLine(point, road.points)));
+  return (point) => {
+    const street = nearest(point, streets);
+    return street < STREET_FRONT_DISTANCE ? 1000 - street : nearest(point, yardRoads);
+  };
+}
+
 export function addBuildings(
   chunks: ChunkedBatches,
   buildings: readonly BuildingData[],
   { roads, getElevationAt, onEntrance, solids }: BuildingSurroundings,
 ): void {
-  const yardRoads = roads.filter((road) => YARD_ROADS.has(road.highway));
-  const streets = roads.filter((road) => STREETS.has(road.highway));
-  const nearest = (point: ScenePoint, lines: readonly RoadData[]): number =>
-    Math.min(...lines.map((road) => distanceToLine(point, road.points)));
-  const streetSideCost = (point: ScenePoint): number => {
-    const street = nearest(point, streets);
-    return street < STREET_FRONT_DISTANCE ? 1000 - street : nearest(point, yardRoads);
-  };
+  const streetSideCost = createStreetSideCost(roads);
   const roadGap = (point: ScenePoint): number =>
     Math.min(...roads.map((road) => distanceToLine(point, road.points) - road.width / 2));
 

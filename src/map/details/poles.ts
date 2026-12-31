@@ -8,9 +8,9 @@ import type { SiteIndex } from "../SiteIndex";
 
 type ElevationFn = (x: number, z: number) => number;
 
-const STEP = 34;
-const POLE_HEIGHT = 8.4;
-const ROADSIDE = 1.9;
+export const POLE_STEP = 34;
+export const POLE_HEIGHT = 8.4;
+export const ROADSIDE = 1.9;
 const WIRE_SEGMENTS = 5;
 const WIRE_SAG = 0.7;
 const LIT_ROADS = new Set(["trunk", "secondary", "residential"]);
@@ -21,12 +21,12 @@ const STEEL = new THREE.Color(0x7d8183);
 const LAMP = new THREE.Color(0xd9d9d2);
 const WIRE = new THREE.Color(0x1d1d1e);
 
-interface Pole extends ScenePoint {
+export interface Pole extends ScenePoint {
   readonly top: number;
   readonly side: ScenePoint;
 }
 
-function addPole(chunks: ChunkedBatches, { x, z, top, side }: Pole): void {
+export function addPole(chunks: ChunkedBatches, { x, z, top, side }: Pole): void {
   const { concrete, paint } = chunks.at(x, z);
   const base = top - POLE_HEIGHT;
   addTube(concrete, [x, base - 0.5, z], [x, top, z], 0.16, CONCRETE, 7, 0.1);
@@ -44,7 +44,7 @@ function addPole(chunks: ChunkedBatches, { x, z, top, side }: Pole): void {
   );
 }
 
-function addWires(chunks: ChunkedBatches, from: Pole, to: Pole): void {
+export function addWires(chunks: ChunkedBatches, from: Pole, to: Pole): void {
   const { plants } = chunks.at(from.x, from.z);
   for (const [shift, drop] of [[-0.5, 0.56], [0.5, 0.56], [0, 0.95]] as const) {
     const at = (step: number): Vec3 => {
@@ -62,7 +62,7 @@ function addWires(chunks: ChunkedBatches, from: Pole, to: Pole): void {
 
 function polesAlong(road: RoadData, site: SiteIndex, getElevationAt: ElevationFn): Pole[] {
   const poles: Pole[] = [];
-  let distance = STEP / 2;
+  let distance = POLE_STEP / 2;
   for (let i = 0; i + 1 < road.points.length; i++) {
     const a = road.points[i]!;
     const b = road.points[i + 1]!;
@@ -74,7 +74,7 @@ function polesAlong(road: RoadData, site: SiteIndex, getElevationAt: ElevationFn
       if (site.isFree(point, 0.4)) {
         poles.push({ ...point, top: getElevationAt(point.x, point.z) + POLE_HEIGHT, side: { x: along.z, z: -along.x } });
       }
-      distance += STEP;
+      distance += POLE_STEP;
     }
     distance -= length;
   }
@@ -96,7 +96,7 @@ export function addPoles(chunks: ChunkedBatches, site: SiteIndex, getElevationAt
       site.addSpot(pole, 0.6);
       site.solids.addPost(pole, 0.16);
       const next = poles[i + 1];
-      if (next && Math.hypot(next.x - pole.x, next.z - pole.z) < STEP * 2.2) addWires(chunks, pole, next);
+      if (next && Math.hypot(next.x - pole.x, next.z - pole.z) < POLE_STEP * 2.2) addWires(chunks, pole, next);
     });
     count += poles.length;
   }

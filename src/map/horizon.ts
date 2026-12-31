@@ -2,14 +2,14 @@ import * as THREE from "three";
 import { loadJson } from "./loadJson";
 
 const HORIZON_PATH = "data/horizon.json";
-const RADII = [1500, 1800, 2100];
+const RADII = [2330, 2370, 2410];
 const COLORS = [
   [0xa9b6bc, 0xbfcad0],
   [0xb2bfc9, 0xc6d1d8],
   [0xbcc9d3, 0xcdd7de],
 ].map(([top, bottom]) => [new THREE.Color(top), new THREE.Color(bottom)] as const);
 const SUBDIVISIONS = 4;
-const FOOT = -90;
+const FOOT = -500;
 
 export type HorizonLayers = ReadonlyArray<readonly number[]>;
 

@@ -158,8 +158,8 @@ export function layoutTower(context: FacadeContext, facade: Facade, hasEntrance:
   }
 }
 
-export function layoutPlain(context: FacadeContext, facade: Facade, salt: number): void {
-  const { batches, spec } = context;
+export function layoutPlain(context: FacadeContext, facade: Facade, salt: number, hasDoor = false): void {
+  const { batches, spec, block } = context;
   if (facade.length < 4) return;
   const floors = Math.max(1, Math.round(spec.height / 3));
   const storey = (spec.height - 0.4) / floors;
@@ -167,6 +167,12 @@ export function layoutPlain(context: FacadeContext, facade: Facade, salt: number
   const step = facade.length / columns;
   for (let floor = 0; floor < floors; floor++) {
     for (let column = 0; column < columns; column++) {
+      if (hasDoor && floor === 0 && column === Math.floor(columns / 2)) {
+        const u = (column + 0.5) * step;
+        addEntrance(batches, facade, u, block.bottomY - facade.baseY, DOOR_CELLS[spec.style.door], context);
+        context.onEntrance?.(facade.doorway(u));
+        continue;
+      }
       const cell = floor === 0 && spec.height < 7 && randomFrom(spec.seed, salt + column) < 0.2
         ? SHOP_CELL
         : pickCell([0, 1, 2], spec.seed, salt + floor * 40 + column);

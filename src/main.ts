@@ -21,9 +21,11 @@ const DRIVER_LOOK: LookLimits = {
 async function start(): Promise<void> {
   const sceneManager = new SceneManager(document.body, await loadSkyTextures());
   const { camera, renderer, scene } = sceneManager;
-  const map = await MapManager.load(scene, renderer);
+  const map = await MapManager.load(scene, renderer, {
+    coverMapWithShadow: (bounds, height) => sceneManager.coverMapWithShadow(bounds, height),
+    refreshNearShadow: () => sceneManager.refreshNearShadow(),
+  });
   const { ground, startPose } = map;
-  map.withEveryTree(() => sceneManager.coverMapWithShadow(ground.bounds));
 
   const cameraController = new CameraController(camera, renderer.domElement, startPose.yaw);
   let ride: CarRide | null = null;
@@ -79,14 +81,19 @@ async function start(): Promise<void> {
     map.update(camera.position);
     sceneManager.render(camera.position, isCarMoving);
   };
+  const stepRide = (dt: number): void => {
+    if (!ride) return;
+    const { originX, originZ } = ride.car.physics;
+    if (ride.isActive || map.isReadyAt(originX, originZ)) ride.step(dt, input.move);
+  };
   const loop = new GameLoop(
     (dt) => {
       if (isFlying) {
         pilot.step(dt, input.move, cameraController.yaw, cameraController.pitch);
-        ride?.step(dt, input.move);
+        stepRide(dt);
         return;
       }
-      ride?.step(dt, input.move);
+      stepRide(dt);
       if (ride?.isActive) return;
       player.step(dt, input.move, cameraController.yaw);
       headBob.step(dt, player.speed, player.sideSpeed);

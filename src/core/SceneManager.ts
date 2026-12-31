@@ -33,8 +33,12 @@ export class SceneManager {
     this.resize();
   }
 
-  coverMapWithShadow(bounds: Bounds): void {
-    this.environment.coverMap(bounds);
+  coverMapWithShadow(bounds: Bounds, height = 0): void {
+    this.environment.coverMap(bounds, height);
+  }
+
+  refreshNearShadow(): void {
+    this.environment.forgetNearShadow();
   }
 
   addMovingShadow(meshes: readonly THREE.Mesh[]): void {
