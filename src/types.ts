@@ -31,6 +31,8 @@ export interface BuildingLook {
   readonly roof: "flat" | "gable" | "hip";
   readonly palette: number;
   readonly entranceEdge: number | null;
+  readonly wallColor?: number;
+  readonly roofColor?: number;
 }
 
 export interface BuildingData {

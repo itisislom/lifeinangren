@@ -77,15 +77,19 @@ export function randomFrom(seed: number, index: number): number {
   return ((value ^ (value >>> 16)) >>> 0) / 0x100000000;
 }
 
-function paletteOf({ facade, palette }: BuildingLook): HousePalette {
+function paletteOf({ facade, palette, wallColor }: BuildingLook): HousePalette {
   const base = housePalette("");
-  if (facade === "sections") return { ...base, ...sectionLook(palette) };
-  if (facade === "tower") return { ...base, ...(palette % 3 === 0 ? WARM_TOWER : TOWER) };
-  return { ...base, ...PUBLIC, wall: plainWall(palette) };
+  const own = wallColor === undefined ? {} : { wall: wallColor, yard: wallColor };
+  if (facade === "sections") return { ...base, ...sectionLook(palette), ...own };
+  if (facade === "tower") return { ...base, ...(palette % 3 === 0 ? WARM_TOWER : TOWER), ...own };
+  return { ...base, ...PUBLIC, wall: plainWall(palette), ...own };
 }
 
 export function describeBuilding({ id, houseNumber, height, look }: BuildingData): BuildingSpec {
-  if (look) return { id, height, seed: hashString(id), style: toStyle(look.facade, look.roof, paletteOf(look), look.roof === "flat" ? FLAT_ROOF : ROOFS[look.palette % ROOFS.length]!) };
+  if (look) {
+    const pitched = look.roofColor ?? ROOFS[look.palette % ROOFS.length]!;
+    return { id, height, seed: hashString(id), style: toStyle(look.facade, look.roof, paletteOf(look), look.roof === "flat" ? FLAT_ROOF : pitched) };
+  }
   const number = houseNumber ?? "";
   const isTower = height >= TOWER_HEIGHT;
   const isHouse = houseNumber !== null && height >= 12;

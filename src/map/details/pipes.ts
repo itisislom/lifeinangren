@@ -8,7 +8,7 @@ import type { SiteIndex } from "../SiteIndex";
 import { sweepTube } from "../sweepTube";
 import { jointCorners } from "./pipeJoint";
 import { LOOKS } from "./pipeLooks";
-import { type PipeStop, PORTAL_HEIGHT, planPipes } from "./pipePath";
+import { type PipePath, type PipeStop, PORTAL_HEIGHT, planPipes } from "./pipePath";
 import type { PipeKind, PipeRoute } from "./pipeRoutes";
 
 type ElevationFn = (x: number, z: number) => number;
@@ -74,13 +74,12 @@ function addSupport(
   }
 }
 
-export function addPipes(
-  chunks: ChunkedBatches,
-  routes: readonly PipeRoute[],
-  site: SiteIndex,
-  getElevationAt: ElevationFn,
-): void {
-  for (const { kind, stops, joints } of planPipes(routes, site)) {
+export function addPipes(chunks: ChunkedBatches, routes: readonly PipeRoute[], site: SiteIndex, getElevationAt: ElevationFn): void {
+  drawPipes(chunks, planPipes(routes, site), site, getElevationAt);
+}
+
+export function drawPipes(chunks: ChunkedBatches, paths: readonly PipePath[], site: SiteIndex, getElevationAt: ElevationFn): void {
+  for (const { kind, stops, joints } of paths) {
     const { radius, spacing, sides, colors } = LOOKS[kind];
     const batchAt = (x: number, z: number) => (kind === "main" ? chunks.at(x, z).concrete : chunks.at(x, z).paint);
     [-spacing / 2, spacing / 2].forEach((shift, tube) => {

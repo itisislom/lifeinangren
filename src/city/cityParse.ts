@@ -19,14 +19,14 @@ export function ballast(rails: ReadonlyArray<readonly number[]>): RoadData[] {
   return rails.map((line, i) => ({ id: `rail/${i}`, highway: "rail", width: BALLAST_WIDTH, points: toPoints(line) }));
 }
 
-export function toBuilding({ i, h, f, c, r, e, o, q = [] }: CityBuilding): BuildingData {
+export function toBuilding({ i, h, f, c, r, e, w, s, o, q = [] }: CityBuilding): BuildingData {
   return {
     id: i,
     kind: "yes",
     houseNumber: null,
     height: h,
     polygons: [{ outer: toPoints(o), holes: q.map(toPoints) }],
-    look: { facade: FACADES[f]!, roof: ROOFS[r]!, palette: c, entranceEdge: e < 0 ? null : e },
+    look: { facade: FACADES[f]!, roof: ROOFS[r]!, palette: c, entranceEdge: e < 0 ? null : e, ...(w === undefined ? {} : { wallColor: w }), ...(s === undefined ? {} : { roofColor: s }) },
   };
 }
 

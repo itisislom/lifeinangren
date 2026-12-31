@@ -24,7 +24,9 @@ import { parseGeoJson } from "./geoParser";
 import { isHeightGrid, loadHeightField } from "./heightField";
 import { buildHorizon, loadHorizon } from "./horizon";
 import { loadJson } from "./loadJson";
-import { AREA_LIFT, PATH_LIFT, ROAD_LIFT } from "./mapConfig";
+import { AREA_LIFT, DISTRICT_BOUNDARY, PATH_LIFT, ROAD_LIFT } from "./mapConfig";
+import { lonLatToScene } from "./projection";
+import { distanceToLine } from "./roadGeometry";
 import { loadMaterials } from "./materials";
 import { applyRoadChanges } from "./roadChanges";
 import { roundRoadCorners } from "./roadCorners";
@@ -45,6 +47,7 @@ const ENTRANCE_CLEARANCE = 1.8;
 const ENTRANCE_FRONT = 3;
 const LANDING_MARGIN = 0.6;
 const HOME = "home";
+const DISTRICT_MARGIN = 10;
 const SHADOW_REACH = 640;
 const SHADOW_STEP = 240;
 const SHADOW_PAUSE = 1500;
@@ -62,6 +65,13 @@ export interface MapGround {
 export interface MapLight {
   readonly coverMapWithShadow: (bounds: Bounds, height: number) => void;
   readonly refreshNearShadow: () => void;
+}
+
+const DISTRICT = DISTRICT_BOUNDARY.map(lonLatToScene);
+const DISTRICT_EDGE = [...DISTRICT, DISTRICT[0]!];
+
+function isOwnGround(point: ScenePoint): boolean {
+  return isInsideRing(point, DISTRICT) || distanceToLine(point, DISTRICT_EDGE) < DISTRICT_MARGIN;
 }
 
 function addEntranceSite(site: SiteIndex, entrance: Entrance): void {
@@ -119,7 +129,7 @@ export class MapManager {
     for (const { outline } of corners) site.addPaved(outline);
     const objects = addSurroundings(chunks, site, corners, getElevationAt);
     const trees = new TreeField(materials.bark, materials.createBark, renderer);
-    const planting = fitTrees(planted, site);
+    const planting = fitTrees(planted.filter(isOwnGround), site);
     trees.addPatch(
       HOME,
       (Object.keys(TREE_KINDS) as TreeName[]).map((name) => ({ name, ...composeTrees(planting.filter((tree) => tree.name === name), getElevationAt) })),

@@ -2,22 +2,28 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { CityGround } from "../src/city/CityGround";
 import { CITY_BOUNDS, GROUND_CELL, GROUND_MARGIN, REGION_MARGIN, REGION_SIZE, ROAD_PIECE, SITE_MARGIN } from "../src/city/cityConfig";
 import { toBuilding, toRoad } from "../src/city/cityParse";
-import { type CityBuilding, type CityFence, type CityLine, FACADES, ROOFS, TREE_ORDER } from "../src/city/cityTypes";
+import { type CityBuilding, type CityFence, type CityLine, FACADES, ROOFS, TREE_FIELDS, TREE_ORDER } from "../src/city/cityTypes";
 import { TileBatches } from "../src/city/TileBatches";
 import { toBlocks } from "../src/map/buildings/blocks";
 import { describeBuilding, hashString, randomFrom } from "../src/map/buildings/buildingStyles";
 import { addBuildings, createStreetSideCost } from "../src/map/buildingsBuilder";
 import { CollisionWorld } from "../src/map/CollisionWorld";
+import { garageRing } from "../src/map/details/garages";
+import type { GarageRow, StoneBlock, TrashCorner, TrashStation } from "../src/map/details/layout";
+import { type PipePath, planPipes } from "../src/map/details/pipePath";
 import { POLE_STEP, ROADSIDE } from "../src/map/details/poles";
 import { type Entrance, entranceLane } from "../src/map/entranceLanes";
 import { HeightField } from "../src/map/heightField";
 import { CHUNK_SIZE, PATH_WIDTHS, ROAD_WIDTHS } from "../src/map/mapConfig";
 import { lonLatToScene } from "../src/map/projection";
 import { roundRoadCorners } from "../src/map/roadCorners";
+import { SiteIndex } from "../src/map/SiteIndex";
 import type { HeightGrid, RoadData, ScenePoint } from "../src/types";
 import { DotSpace, LineSpace, RingSpace } from "./citySpace";
 import { centroid, clipLine, districtPolygon, expandConvex, isInside, signedArea } from "./districtArea";
 import { loadCityLayer } from "./fetchCity";
+import { loadQuarter51a } from "./quarters/quarter51a";
+import type { HouseFix, Shed } from "./quarters/quarterPlan";
 import { buildingPolygons, openRing, type OsmElement, type OsmPoint } from "./osmShapes";
 
 type Facade = (typeof FACADES)[number];
@@ -112,6 +118,9 @@ const [main, extra, elevation, home] = await Promise.all([
   readFile(new URL("../public/data/elevation.json", import.meta.url), "utf8").then((t) => JSON.parse(t) as HeightGrid),
 ]);
 
+const quarter = await loadQuarter51a();
+const isInQuarter = (point: ScenePoint): boolean => isInside(point, quarter.area);
+
 const tagged = (key: string, ...values: string[]): OsmElement[] =>
   extra.filter((e) => e.type === "way" && e.geometry && e.tags?.[key] && (values.length === 0 || values.includes(e.tags[key]!)));
 const ringsOf = (key: string, ...values: string[]): ScenePoint[][] =>
@@ -130,7 +139,7 @@ const schools = space(ringsOf("amenity", "school", "college"));
 const water = [...ringsOf("natural", "water"), ...ringsOf("landuse", "basin")];
 const waterSpace = space(water);
 const woods = [...ringsOf("natural", "wood", "scrub"), ...ringsOf("landuse", "orchard", "forest", "cemetery"), ...ringsOf("leisure", "park")];
-const pitches = [...ringsOf("leisure", "pitch"), ...ringsOf("leisure", "track")].filter((ring) => !isHome(centroid(ring)));
+const pitches = [...ringsOf("leisure", "pitch"), ...ringsOf("leisure", "track")].filter((ring) => !isHome(centroid(ring)) && !quarter.lawns.some((lawn) => isInside(centroid(ring), lawn)));
 const pitchSpace = space(pitches);
 const parkings = ringsOf("amenity", "parking").filter((ring) => !isHome(centroid(ring)));
 for (const ring of parkings) pitchSpace.add(ring);
@@ -147,7 +156,7 @@ for (const element of main) {
   if (!isRoad && !Object.hasOwn(PATH_WIDTHS, highway)) continue;
   const lanes = Number(element.tags?.lanes);
   const width = isRoad ? (lanes > 0 ? lanes * 3.5 : CITY_WIDTHS[highway]!) : PATH_WIDTHS[highway]!;
-  outsideHome(toScene(element.geometry!)).forEach((exact, index) => {
+  outsideHome(quarter.roads[`way/${element.id}`] ?? toScene(element.geometry!)).forEach((exact, index) => {
     const points = exact.map(({ x, z }) => ({ x: decimal(x), z: decimal(z) })).filter((p, i, all) => i === 0 || p.x !== all[i - 1]!.x || p.z !== all[i - 1]!.z);
     if (points.length < 2) return;
     const isCut = [points[0]!, points.at(-1)!].some((end) => isInside(end, HOME_JOINT));
@@ -172,11 +181,45 @@ const streams: CityLine[] = tagged("waterway", "river", "canal", "stream", "ditc
   });
 });
 
+const QUARTER_ANGLE = -Math.PI / 6;
+
+function turnedRectangle({ x, z }: ScenePoint, along: number, across: number, angle: number): ScenePoint[] {
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  return ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]) => ({
+    x: x + (c * u * along - s * v * across) / 2,
+    z: z + (s * u * along + c * v * across) / 2,
+  }));
+}
+
+function quarterRectangle(at: ScenePoint, along: number, across: number): ScenePoint[] {
+  return turnedRectangle(at, along, across, QUARTER_ANGLE);
+}
+
+function paint(look: HouseFix | undefined): Pick<CityBuilding, "w" | "s"> {
+  return { ...(look?.wallColor === undefined ? {} : { w: look.wallColor }), ...(look?.roofColor === undefined ? {} : { s: look.roofColor }) };
+}
+
+function edgeToward(ring: readonly ScenePoint[], yard: ScenePoint): number {
+  let best = 0;
+  let bestShare = -Infinity;
+  const lengths = ring.map((a, i) => Math.hypot(ring[(i + 1) % ring.length]!.x - a.x, ring[(i + 1) % ring.length]!.z - a.z));
+  const middle = centroid(ring);
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!;
+    const share = ((a.x + b.x) / 2 - middle.x) * yard.x + ((a.z + b.z) / 2 - middle.z) * yard.z;
+    if (lengths[i]! < Math.min(...lengths) * 0.9 || share <= bestShare) return;
+    best = i;
+    bestShare = share;
+  });
+  return best;
+}
+
 interface Placed {
   data: CityBuilding;
   readonly ring: readonly ScenePoint[];
   readonly center: ScenePoint;
   readonly facade: Facade;
+  readonly yard?: ScenePoint;
 }
 
 function classify(tags: Record<string, string>, box: Box, area: number, center: ScenePoint): { facade: Facade; roof: Roof; height: number } {
@@ -215,27 +258,49 @@ for (const element of main) {
   for (const [index, polygon] of (buildingPolygons(element) ?? []).entries()) {
     const [outer, ...holes] = polygon.map(openRing);
     const center = centroid(outer!);
-    if (isInside(center, districtPolygon)) continue;
+    const id = `${element.type}/${element.id}${index ? `/${index}` : ""}`;
+    if (isInside(center, districtPolygon) || quarter.removed.has(id)) continue;
+    const fix = quarter.houses[id];
     const area = Math.abs(signedArea(outer!));
     if (area < 9) continue;
     const box = tightBox(outer!);
-    const { facade, roof, height } = classify(tags, box, area, center);
+    const guess = classify(tags, box, area, center);
+    const facade = fix?.facade ?? guess.facade;
+    const roof = fix?.roof ?? guess.roof;
+    const height = fix?.height ?? guess.height;
     const isPlainBox = box.fill > 0.9 || facade === "sections" || facade === "tower" || (roof !== "flat" && box.fill > 0.72);
     const ring = isPlainBox ? longestFirst(box.ring) : outer!;
     const isPitched = roof !== "flat" && ring.length === 4;
-    const id = `${element.type}/${element.id}${index ? `/${index}` : ""}`;
     const own = isPlainBox ? [] : holes;
     buildings.push({
-      center, ring, facade,
+      center, ring, facade, ...(fix?.yard ? { yard: fix.yard } : {}),
       data: {
-        i: id, h: decimal(height), f: FACADES.indexOf(facade), c: hashString(id) % PALETTES,
-        r: ROOFS.indexOf(isPitched ? roof : roof === "hip" ? "hip" : "flat"), e: -1, o: flat(ring), ...(own.length ? { q: own.map(flat) } : {}),
+        i: id, h: decimal(height), f: FACADES.indexOf(facade), c: fix?.palette ?? hashString(id) % PALETTES,
+        r: ROOFS.indexOf(isPitched ? roof : roof === "hip" ? "hip" : "flat"), e: -1, ...paint(fix), o: flat(ring), ...(own.length ? { q: own.map(flat) } : {}),
       },
     });
     buildingSpace.add(ring);
     if (facade === "sections" || facade === "tower") apartmentSpace.add(ring);
   }
 }
+
+for (const { id, at, size: [along, across], height, facade, roof, yard, ...look } of quarter.buildings) {
+  const ring = longestFirst(quarterRectangle(at, along, across));
+  buildings.push({
+    center: at, ring, facade, ...(yard ? { yard } : {}),
+    data: { i: id, h: height, f: FACADES.indexOf(facade), c: hashString(id) % PALETTES, r: ROOFS.indexOf(roof ?? "flat"), e: -1, ...paint(look), o: flat(ring) },
+  });
+  buildingSpace.add(ring);
+}
+for (const row of quarter.garages) buildingSpace.add(garageRing(row));
+for (const { at, size: [length, depth], angle } of quarter.sheds) buildingSpace.add(turnedRectangle(at, length, depth, angle));
+for (const { left, right, depth } of quarter.trashStations) {
+  const [dx, dz] = [right.x - left.x, right.z - left.z];
+  const width = Math.hypot(dx, dz);
+  const back = { x: (dz / width) * -depth, z: (dx / width) * depth };
+  buildingSpace.add([left, right, { x: right.x + back.x, z: right.z + back.z }, { x: left.x + back.x, z: left.z + back.z }]);
+}
+for (const ring of quarter.paved) pitchSpace.add(ring);
 
 const source = (x: number, z: number, grid: HeightGrid): number => {
   const u = Math.min(Math.max((x - grid.originX) / grid.cellSize, 1), grid.cols - 3);
@@ -272,22 +337,32 @@ function roadsNear(ring: readonly ScenePoint[], reach: number): RoadData[] {
 const treeSpace = new DotSpace();
 const cornerSpace = new RingSpace();
 let laneCount = 0;
+function edgeOfYard({ ring, edges }: ReturnType<typeof toBlocks>[number], yard: ScenePoint): number {
+  if (!edges) return edgeToward(ring, yard);
+  const sideOf = (edge: number): number => {
+    const [a, b] = [ring[edge]!, ring[(edge + 1) % 4]!];
+    return (a.x + b.x) * yard.x + (a.z + b.z) * yard.z;
+  };
+  return sideOf(0) > sideOf(2) ? 0 : 2;
+}
+
 for (const placed of buildings) {
   if (placed.facade === "blank") continue;
   const near = roadsNear(placed.ring, ROAD_VIEW);
   const draft = toBuilding(placed.data);
   const [block] = toBlocks(draft, describeBuilding(draft), getElevationAt, createStreetSideCost(near));
-  placed.data = { ...placed.data, e: block!.entranceEdge };
+  placed.data = { ...placed.data, e: placed.yard ? edgeOfYard(block!, placed.yard) : block!.entranceEdge };
   const entrances: Entrance[] = [];
   addBuildings(new TileBatches(null), [toBuilding(placed.data)], {
     roads: near, getElevationAt, solids: new CollisionWorld(), onEntrance: (entrance) => entrances.push(entrance),
   });
-  for (const entrance of entrances) {
+  for (const [index, entrance] of entrances.entries()) {
     const { door, out } = entrance;
     treeSpace.add({ x: door.x + out.x * 3, z: door.z + out.z * 3 }, 1.8);
     const lane = entranceLane(entrance, near);
     if (!lane) continue;
-    paths.push({ i: `lane/${laneCount++}`, h: "path", w: lane.width, p: flat(lane.points) });
+    laneCount++;
+    paths.push({ i: `lane/${placed.data.i}/${index}`, h: "path", w: lane.width, p: flat(lane.points) });
     lineSpace.add(lane.points, lane.width / 2);
     pathSpace.add(lane.points, lane.width / 2);
   }
@@ -425,10 +500,12 @@ for (const road of roads) {
   });
 }
 
+for (const { from, to } of quarter.footings) railSpace.add([from, to], 0.3);
+for (const { line } of quarter.pipes) railSpace.add(line.map(([x, z]) => ({ x, z })), 0.5);
 const playgrounds: ScenePoint[] = [];
 const playSpace = new DotSpace();
 for (const { center, facade } of buildings) {
-  if (facade !== "sections" && facade !== "tower") continue;
+  if ((facade !== "sections" && facade !== "tower") || isInQuarter(center)) continue;
   for (let i = 0; i < 24; i++) {
     const angle = (i / 8) * Math.PI * 2;
     const far = 26 + Math.floor(i / 8) * 9;
@@ -440,9 +517,18 @@ for (const { center, facade } of buildings) {
   }
 }
 
+for (const at of quarter.playgrounds) {
+  playSpace.add(at, 48);
+  playgrounds.push(at);
+}
 const trees: Array<{ readonly at: ScenePoint; readonly kind: number; readonly scale: number }> = [];
 let counter = 0;
-const random = (): number => randomFrom(4177, counter++);
+let treeSeed = 4177;
+const random = (): number => randomFrom(treeSeed, counter++);
+function startFrom(name: string): void {
+  treeSeed = hashString(name);
+  counter = 0;
+}
 const REACH = [2.2, 1.2, 1.2, 0.4];
 function plant(at: ScenePoint, kind: number, scale: number, crown = kind === 0 ? 3.1 * scale : 2): void {
   if (isHome(at) || (kind !== 3 && !treeSpace.isFree(at, REACH[kind]!, 3))) return;
@@ -453,6 +539,7 @@ function plant(at: ScenePoint, kind: number, scale: number, crown = kind === 0 ?
 }
 function plantAny(at: ScenePoint, broadShare: number): void {
   const [roll, size] = [random(), random()];
+  if (isInQuarter(at)) return;
   if (roll < broadShare) plant(at, 0, 0.68 + size * 0.42);
   else if (roll < 0.94) plant(at, 1, 0.75 + size * 0.6);
   else plant(at, 2, 0.7 + size * 0.5);
@@ -460,6 +547,7 @@ function plantAny(at: ScenePoint, broadShare: number): void {
 const [minX, maxX, minZ, maxZ] = [CITY_BOUNDS.minX, CITY_BOUNDS.maxX, CITY_BOUNDS.minZ, CITY_BOUNDS.maxZ];
 for (const road of roads) {
   if (!TREE_ROADS.has(road.h)) continue;
+  startFrom(road.i);
   const points = roadPoints.get(road)!;
   for (const side of [1, -1]) {
     let distance = 4;
@@ -481,8 +569,9 @@ for (const road of roads) {
     }
   }
 }
-for (const { ring, facade } of buildings) {
+for (const { ring, facade, data } of buildings) {
   if (facade !== "sections" && facade !== "tower") continue;
+  startFrom(data.i);
   const box = { minX: Math.min(...ring.map((p) => p.x)) - 55, maxX: Math.max(...ring.map((p) => p.x)) + 55, minZ: Math.min(...ring.map((p) => p.z)) - 55, maxZ: Math.max(...ring.map((p) => p.z)) + 55 };
   for (let x = Math.ceil(box.minX / 9) * 9; x < box.maxX; x += 9) {
     for (let z = Math.ceil(box.minZ / 9) * 9; z < box.maxZ; z += 9) {
@@ -490,11 +579,12 @@ for (const { ring, facade } of buildings) {
       const at = { x: x + (randomFrom(key, 1) - 0.5) * 8, z: z + (randomFrom(key, 2) - 0.5) * 8 };
       if (!treeSpace.isFree(at, 2.4, 3)) continue;
       if (randomFrom(key, 3) < 0.5) plantAny(at, 0.6);
-      else if (randomFrom(key, 4) < 0.4) plant(at, 3, 0.8 + randomFrom(key, 5) * 0.8, 0.9);
+      else if (!isInQuarter(at) && randomFrom(key, 4) < 0.4) plant(at, 3, 0.8 + randomFrom(key, 5) * 0.8, 0.9);
     }
   }
 }
-for (const ring of woods) {
+for (const [index, ring] of woods.entries()) {
+  startFrom(`wood/${index}`);
   const [x0, x1] = [Math.min(...ring.map((p) => p.x)), Math.max(...ring.map((p) => p.x))];
   const [z0, z1] = [Math.min(...ring.map((p) => p.z)), Math.max(...ring.map((p) => p.z))];
   const step = Math.max(9, Math.sqrt(((x1 - x0) * (z1 - z0)) / 2500));
@@ -505,13 +595,15 @@ for (const ring of woods) {
     }
   }
 }
-for (const { at } of lots) {
+for (const { at, data } of lots) {
+  startFrom(`lot/${data[5]}`);
   for (let i = 0; i < 2; i++) {
     const [angle, far] = [random() * Math.PI * 2, 8.6 + random() * 5];
     if (random() < 0.75) plant({ x: at.x + Math.cos(angle) * far, z: at.z + Math.sin(angle) * far }, random() < 0.2 ? 0 : 1, 0.55 + random() * 0.45, 1.6);
   }
 }
 for (const stream of streams) {
+  startFrom(stream.i);
   const points = Array.from({ length: stream.p.length / 2 }, (_, i) => ({ x: stream.p[i * 2]!, z: stream.p[i * 2 + 1]! }));
   for (let i = 0; i + 1 < points.length; i++) {
     const [a, b] = [points[i]!, points[i + 1]!];
@@ -526,19 +618,29 @@ for (const stream of streams) {
   }
 }
 
+for (let i = 0; i < quarter.trees.length; i += TREE_FIELDS) {
+  const at = { x: quarter.trees[i]! / 10, z: quarter.trees[i + 1]! / 10 };
+  if (quarter.lawns.some((lawn) => isInside(at, lawn))) continue;
+  const kind = quarter.trees[i + 2]!;
+  const size = randomFrom(5101, i);
+  const before = trees.length;
+  if (kind === 0) plant(at, 0, 0.72 + size * 0.36);
+  if (trees.length === before && kind !== 3) plant(at, 1, 0.7 + size * 0.5, 1.7);
+  if (kind === 3) plant(at, 3, 0.9 + size * 0.8, 1);
+}
 const GATE = 2.2;
 const FENCE_STEP = 1;
 
 const isRing = (line: readonly ScenePoint[]): boolean => line.length > 3 && line[0]!.x === line.at(-1)!.x && line[0]!.z === line.at(-1)!.z;
 
-function withGates(line: readonly ScenePoint[], needsGate: boolean): ScenePoint[][] {
+function withGates(line: readonly ScenePoint[], needsGate: boolean, isDrawn = false): ScenePoint[][] {
   const spots = line.slice(1).flatMap((b, i) => {
     const a = line[i]!;
     const count = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / FENCE_STEP));
     return Array.from({ length: count }, (_, k) => ({ x: a.x + ((b.x - a.x) * k) / count, z: a.z + ((b.z - a.z) * k) / count, isCorner: k === 0 }));
   });
   spots.push({ ...line.at(-1)!, isCorner: true });
-  const isOpen = spots.map((spot) => pathSpace.gap(spot, 3) < 0.6 || lineSpace.gap(spot, 3) < 1);
+  const isOpen = spots.map((spot) => (!isDrawn && quarter.fenceless.some((ring) => isInside(spot, ring))) || pathSpace.gap(spot, 3) < 0.6 || lineSpace.gap(spot, 3) < 1);
   if (needsGate && !isOpen.includes(true)) {
     const gaps = spots.map((spot) => lineSpace.gap(spot, 60));
     const nearest = spots[gaps.indexOf(Math.min(...gaps))]!;
@@ -566,11 +668,15 @@ const fences: CityFence[] = [
   ...[...ringsOf("amenity", "kindergarten")].map((ring): [CityFence["k"], ScenePoint[]] => ["parapet", [...ring, ring[0]!]]),
   ...[...ringsOf("landuse", "industrial")].map((ring): [CityFence["k"], ScenePoint[]] => ["blocks", [...ring, ring[0]!]]),
   ...tagged("barrier", "wall", "fence", "yes").map((e): [CityFence["k"], ScenePoint[]] => [e.tags!.barrier === "wall" ? "blocks" : "bars", toScene(e.geometry!)]),
-].filter(([, line]) => !line.some(isHome)).flatMap(([k, line]) => withGates(line, isRing(line)).map((piece) => ({ k, p: flat(piece) })));
+].filter(([, line]) => !line.some(isHome)).flatMap(([k, line]) => withGates(line, isRing(line)).map((piece): CityFence => ({ k, p: flat(piece) })));
+for (const { kind, color, line } of quarter.fences) {
+  for (const piece of withGates(line, isRing(line), true)) fences.push({ k: kind, c: color, p: flat(piece) });
+}
 
 interface Draft {
   roads: CityLine[]; paths: CityLine[]; buildings: CityBuilding[]; lots: number[]; poles: number[]; trees: number[]; water: number[][];
   streams: CityLine[]; rails: number[][]; pitches: number[][]; playgrounds: number[]; fences: CityFence[];
+  garages?: GarageRow[]; sheds?: Shed[]; pipes?: PipePath[]; footings?: StoneBlock[]; trashStations?: TrashStation[]; trashCorners?: TrashCorner[];
 }
 const regions = new Map<string, Draft>();
 function regionAt(col: number, row: number): Draft {
@@ -615,19 +721,38 @@ for (const rail of rails) touch(flat(rail), 10, (r) => r.rails.push(flat(rail)))
 for (const ring of [...pitches, ...parkings]) touch(flat(ring), 5, (r) => r.pitches.push(flat(ring)));
 for (const at of playgrounds) if (inCity(cell(at.x), cell(at.z))) regionAt(cell(at.x), cell(at.z)).playgrounds.push(decimal(at.x), decimal(at.z));
 for (const fence of fences) touch(fence.p, 5, (r) => r.fences.push(fence));
+const ends = (...line: readonly ScenePoint[]): number[] => line.flatMap(({ x, z }) => [x, z]);
+for (const row of quarter.garages) touch([...row.from, ...row.to], REGION_MARGIN, (r) => (r.garages ??= []).push(row));
+for (const shed of quarter.sheds) touch(ends(shed.at), REGION_MARGIN, (r) => (r.sheds ??= []).push(shed));
+for (const footing of quarter.footings) touch(ends(footing.from, footing.to), REGION_MARGIN, (r) => (r.footings ??= []).push(footing));
+for (const station of quarter.trashStations) touch(ends(station.left, station.right), REGION_MARGIN, (r) => (r.trashStations ??= []).push(station));
+for (const corner of quarter.trashCorners) touch(ends(corner.from, corner.to), REGION_MARGIN, (r) => (r.trashCorners ??= []).push(corner));
+for (const ring of quarter.paved) touch(flat(ring), 5, (r) => r.pitches.push(flat(ring)));
+const quarterSite = new SiteIndex(
+  roadPieces.map(toRoad).filter(({ points }) => points.some(isInQuarter)),
+  paths.map(toRoad).filter(({ points }) => points.some(isInQuarter)),
+  buildings.filter(({ center }) => isInQuarter(center)).map(({ data }) => toBuilding(data)),
+);
+for (const pipe of planPipes(quarter.pipes, quarterSite)) touch(ends(...pipe.stops), REGION_MARGIN, (r) => (r.pipes ??= []).push(pipe));
 
-await rm(OUT, { recursive: true, force: true });
+const isPartial = process.argv.includes("quarters");
+const quarterKeys = new Set<string>();
+for (const { x, z } of quarter.area) quarterKeys.add(`${cell(x)},${cell(z)}`);
+if (!isPartial) await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 let bytes = 0;
 let widest = 0;
 for (const [key, region] of regions) {
+  if (isPartial && !quarterKeys.has(key)) continue;
   const json = JSON.stringify(region);
   bytes += json.length;
   widest = Math.max(widest, json.length);
   await writeFile(new URL(`${key.replace(",", "_")}.json`, OUT), json);
 }
-await writeFile(new URL("ground.json", OUT), JSON.stringify(ground));
-await writeFile(new URL("index.json", OUT), JSON.stringify({ regions: [...regions.keys()] }));
+if (!isPartial) {
+  await writeFile(new URL("ground.json", OUT), JSON.stringify(ground));
+  await writeFile(new URL("index.json", OUT), JSON.stringify({ regions: [...regions.keys()] }));
+}
 const count = (facade: Facade): number => buildings.filter((b) => b.facade === facade).length;
 console.log(`Дороги ${roads.length}, дорожки ${paths.length}, рельсы ${rails.length}, ручьи и каналы ${streams.length}, вода ${water.length}`);
 console.log(`Здания ${buildings.length}: ${FACADES.map((f) => `${f} ${count(f)}`).join(", ")}`);
