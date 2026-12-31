@@ -3,6 +3,7 @@ import type { HeightGrid } from "../types";
 import type { CityGround } from "./CityGround";
 
 const PIECE = 32;
+const AFTER_BUILDINGS = 0.5;
 
 function buildPiece(
   { originX, originZ, cellSize, cols, rows, heights }: HeightGrid,
@@ -48,6 +49,7 @@ export function buildCityTerrain(ground: CityGround, material: THREE.Material): 
         if (!geometry) continue;
         const mesh = new THREE.Mesh(geometry, material);
         mesh.name = "terrain";
+        mesh.renderOrder = AFTER_BUILDINGS;
         mesh.receiveShadow = true;
         meshes.push(mesh);
       }

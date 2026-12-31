@@ -59,7 +59,7 @@ export function buildTile(key: string, regionKey: string, region: CityRegion, ge
   addBuildings(chunks, buildings, { roads, getElevationAt, solids: site.solids });
   const corners = roundRoadCorners(roads, (point, margin) => site.isClearOfShapes(point, margin));
   const outlines = corners.map(({ outline }) => outline);
-  addKerbs(chunks, site, corners, getElevationAt, ({ id }) => kerbed.has(id));
+  addKerbs(chunks, site, corners, getElevationAt, { isKerbed: ({ id }) => kerbed.has(id) });
   addFences(
     chunks,
     region.fences

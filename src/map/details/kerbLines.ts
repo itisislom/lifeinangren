@@ -21,6 +21,11 @@ const END_REACH = 0.5;
 const CORNER_REACH = 20;
 const KERBED_REACH = 1;
 
+export interface KerbRules {
+  readonly isKerbed?: (road: RoadData) => boolean;
+  readonly goesOn?: (end: ScenePoint) => boolean;
+}
+
 interface Strip {
   readonly owner: RoadData;
   readonly a: ScenePoint;
@@ -113,11 +118,11 @@ function junctionRims(nodes: Iterable<{ readonly point: ScenePoint; readonly hal
   }));
 }
 
-function endRims(roads: readonly RoadData[], strips: readonly Strip[], out: number): Curve[] {
+function endRims(roads: readonly RoadData[], strips: readonly Strip[], out: number, goesOn: (end: ScenePoint) => boolean): Curve[] {
   return roads.flatMap((owner) =>
     [owner.points, [...owner.points].reverse()].flatMap(([end, next]) => {
       const isJoined = strips.some((strip) => strip.owner !== owner && covers(strip, end!, END_REACH));
-      if (!isJoined && owner.highway !== YARD_ROAD) return [];
+      if (goesOn(end!) || (!isJoined && owner.highway !== YARD_ROAD)) return [];
       const length = gap(end!, next!);
       const x = (end!.x - next!.x) / length;
       const z = (end!.z - next!.z) / length;
@@ -198,7 +203,7 @@ export function kerbLines(
   site: SiteIndex,
   corners: readonly RoadCorner[],
   out: number,
-  isKerbed: (road: RoadData) => boolean = () => true,
+  { isKerbed = () => true, goesOn = () => false }: KerbRules = {},
 ): KerbLine[] {
   const nodes = sharedNodes(site.roads);
   const roads = toStrips(site.roads, nodes);
@@ -210,7 +215,7 @@ export function kerbLines(
   const curves = [
     ...roadSides(kerbed, out),
     ...junctionRims([...nodes.values()].filter(({ point }) => besideKerbed(point)), out),
-    ...endRims(kerbed, roads, out),
+    ...endRims(kerbed, roads, out, goesOn),
     ...cornerRims(corners.filter(({ arc }) => besideKerbed(arc[0]!)), out),
   ];
   const lines = curves.flatMap(({ line, owner, outward }) =>

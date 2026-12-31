@@ -2,6 +2,9 @@ import type * as THREE from "three";
 import { LANDMARKS } from "../buildings/landmarkPlans";
 import { addLandmarks } from "../buildings/landmarks";
 import type { ChunkedBatches } from "../ChunkedBatches";
+import { DISTRICT_BOUNDARY } from "../mapConfig";
+import { lonLatToScene } from "../projection";
+import { isInsideRing } from "../ringGeometry";
 import type { SiteIndex } from "../SiteIndex";
 import { addBasketballHoops } from "./basketballHoops";
 import { addCourtEquipment, buildCourtSurface, courtRing } from "./court";
@@ -46,6 +49,7 @@ import { addTrashCorner, addTrashStation } from "./trashStation";
 
 type ElevationFn = (x: number, z: number) => number;
 
+const DISTRICT = DISTRICT_BOUNDARY.map(lonLatToScene);
 const PIPE_CLEARANCE = 1.2;
 const PIPE_SPOT_STEP = 3;
 
@@ -68,7 +72,7 @@ export function addSurroundings(
   addBasketballHoops(chunks, HOOPS, site, getElevationAt);
   addStoneBlocks(chunks, STONE_BLOCKS, site, getElevationAt);
   addGardens(chunks, GARDENS, getElevationAt);
-  addKerbs(chunks, site, corners, getElevationAt);
+  addKerbs(chunks, site, corners, getElevationAt, { goesOn: (end) => !isInsideRing(end, DISTRICT) });
   addPipes(chunks, PIPE_ROUTES, site, getElevationAt);
   addFences(chunks, FENCES, site, getElevationAt);
   addGates(chunks, GATES, site, getElevationAt);

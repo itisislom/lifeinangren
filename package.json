@@ -10,7 +10,8 @@
     "deploy": "npm run typecheck && npm run build && wrangler deploy",
     "data:map": "tsx scripts/fetchMap.ts",
     "data:elevation": "tsx scripts/fetchElevation.ts",
-    "data:horizon": "tsx scripts/fetchHorizon.ts"
+    "data:horizon": "tsx scripts/fetchHorizon.ts",
+    "data:city": "tsx scripts/cityElevation.ts && tsx scripts/buildCity.ts"
   },
   "dependencies": {
     "three": "^0.188.0"
