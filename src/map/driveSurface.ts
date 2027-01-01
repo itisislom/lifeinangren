@@ -137,8 +137,9 @@ export function createDriveSurface(site: DriveSite): CarSurface {
     surfaceAt(x, z): SurfaceSample {
       const point = { x, z };
       const { lift, grip, drag } = site.coverAt(point) ?? GRASS;
-      const height = site.getElevationAt(x, z) + lift;
-      const top = site.groundAt(point, height);
+      const terrain = site.getElevationAt(x, z);
+      const height = terrain + lift;
+      const top = Math.max(height, site.groundAt(point, terrain));
       return { height: top - height < CLIMBABLE ? top : height, grip, drag };
     },
     obstaclesNear(x, z, reach): readonly Obstacle[] {

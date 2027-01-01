@@ -14,6 +14,7 @@ interface Platform {
   readonly edges: readonly Wall[];
   readonly ring: readonly ScenePoint[];
   readonly top: number;
+  readonly followsGround: boolean;
 }
 
 interface Cell {
@@ -29,7 +30,7 @@ const WALL_FIELDS = 5;
 
 export interface SolidsCopy {
   readonly walls: Float32Array;
-  readonly platforms: ReadonlyArray<{ readonly ring: readonly ScenePoint[]; readonly top: number }>;
+  readonly platforms: ReadonlyArray<{ readonly ring: readonly ScenePoint[]; readonly top: number; readonly followsGround: boolean }>;
 }
 
 function cellIndex(value: number): number {
@@ -78,7 +79,7 @@ export class CollisionWorld {
     }
     return {
       walls: Float32Array.from([...walls].flatMap(({ ax, az, dx, dz, radius }) => [ax, az, ax + dx, az + dz, radius])),
-      platforms: [...platforms].map(({ ring, top }) => ({ ring, top })),
+      platforms: [...platforms].map(({ ring, top, followsGround }) => ({ ring, top, followsGround })),
     };
   }
 
@@ -87,7 +88,7 @@ export class CollisionWorld {
     for (let i = 0; i < walls.length; i += WALL_FIELDS) {
       world.addWall({ x: walls[i]!, z: walls[i + 1]! }, { x: walls[i + 2]!, z: walls[i + 3]! }, walls[i + 4]!);
     }
-    for (const { ring, top } of platforms) world.addPlatform(ring, top);
+    for (const { ring, top, followsGround } of platforms) world.addPlatform(ring, top, followsGround);
     return world;
   }
 
@@ -99,20 +100,23 @@ export class CollisionWorld {
     this.addWall(point, point, radius);
   }
 
-  addPlatform(ring: readonly ScenePoint[], top: number): void {
+  addPlatform(ring: readonly ScenePoint[], top: number, followsGround = false): void {
     const xs = ring.map((p) => p.x);
     const zs = ring.map((p) => p.z);
     const touched = new Set<Cell>();
     this.visit(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), touched);
     const edges = ring.map((point, i) => createWall(point, ring[(i + 1) % ring.length]!, 0));
-    const platform = { edges, ring, top };
+    const platform = { edges, ring, top, followsGround };
     for (const cell of touched) cell.platforms.push(platform);
   }
 
   groundAt(point: ScenePoint, terrain: number): number {
     const cell = this.cellAt(point);
     let ground = terrain;
-    if (cell) for (const { ring, top } of cell.platforms) if (top > ground && isInsideRing(point, ring)) ground = top;
+    if (cell) for (const { ring, top, followsGround } of cell.platforms) {
+      const level = followsGround ? terrain + top : top;
+      if (level > ground && isInsideRing(point, ring)) ground = level;
+    }
     return ground;
   }
 
@@ -123,7 +127,7 @@ export class CollisionWorld {
         const cell = this.cells.get(ix * ROW + iz);
         if (!cell) continue;
         for (const wall of cell.walls) found.add(wall);
-        for (const { edges, top } of cell.platforms) if (top > climbable) for (const edge of edges) found.add(edge);
+        for (const { edges, top, followsGround } of cell.platforms) if (!followsGround && top > climbable) for (const edge of edges) found.add(edge);
       }
     }
     return [...found];

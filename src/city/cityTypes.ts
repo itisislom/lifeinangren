@@ -1,6 +1,7 @@
 import type { FenceKind } from "../map/details/fenceLines";
 import type { GarageRow, SHEDS, StoneBlock, TrashCorner, TrashStation } from "../map/details/layout";
 import type { PipePath } from "../map/details/pipePath";
+import type { YardItem } from "../map/details/playground";
 
 export const FACADES = ["sections", "tower", "kindergarten", "plain", "blank"] as const;
 export const ROOFS = ["flat", "gable", "hip"] as const;
@@ -30,6 +31,7 @@ export interface CityBuilding {
 export interface CityFence {
   readonly k: FenceKind;
   readonly c?: number;
+  readonly w?: number;
   readonly p: readonly number[];
 }
 
@@ -54,6 +56,7 @@ export interface CityRegion {
   readonly sheds?: ReadonlyArray<(typeof SHEDS)[number]>;
   readonly pipes?: readonly PipePath[];
   readonly footings?: readonly StoneBlock[];
+  readonly yardItems?: readonly YardItem[];
   readonly trashStations?: readonly TrashStation[];
   readonly trashCorners?: readonly TrashCorner[];
 }

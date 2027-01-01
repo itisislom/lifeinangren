@@ -1,11 +1,12 @@
 import { street, streetLine } from "../streetGrid";
 import type { Line } from "./layout";
 
-export type FenceKind = "bars" | "parapet" | "garden" | "rails" | "lawn" | "blocks" | "masonry";
+export type FenceKind = "bars" | "parapet" | "garden" | "rails" | "lawn" | "blocks" | "masonry" | "panels" | "sheets" | "pillars";
 
 export interface FenceLine {
   readonly kind: FenceKind;
   readonly color: number;
+  readonly wall?: number;
   readonly line: Line;
 }
 

@@ -28,6 +28,11 @@ const WHITE = new THREE.Color(0xcfccc2);
 const GREY = new THREE.Color(0x9a968d);
 const CAP = new THREE.Color(0xbab5a9);
 const GARDEN = [0x3f8fae, 0xc98fa0, 0xd8d2b4, 0x4f9d98, 0xd8d2b4].map((hex) => new THREE.Color(hex));
+const PANELS = [0x8f4a48, 0xd9cfae, 0x8f4a48, 0xa3b183].map((hex) => new THREE.Color(hex));
+const SHEETS = [0xd8cf9a, 0x7fb5b0, 0xc98f9f, 0xd9d5c6, 0x8fa9bf].map((hex) => new THREE.Color(hex));
+const PANEL_CAP = new THREE.Color(0x3f8f86);
+const PILLAR = { size: 0.42, height: 1.75 };
+const PANEL_POST = { size: 0.36, height: 2.1 };
 const CROSS_HEIGHT = 0.3;
 const CROSS_COUNT = 5;
 
@@ -39,6 +44,9 @@ const LOOKS: Readonly<Record<FenceKind, FenceLook>> = {
   lawn: { wallHeight: 0, wallWidth: 0, wall: WHITE, top: 0.8, barStep: 0.62, mesh: false, cross: false, strut: true },
   blocks: { wallHeight: 1.75, wallWidth: 0.24, wall: GREY, top: 0, barStep: 0, mesh: false, cross: false },
   masonry: { wallHeight: 2.15, wallWidth: 0.34, wall: GREY, top: 0, barStep: 0, mesh: false, cross: false },
+  panels: { wallHeight: 1.95, wallWidth: 0.24, wall: CREAM, top: 0, barStep: 0, mesh: false, cross: false },
+  sheets: { wallHeight: 1.7, wallWidth: 0.07, wall: CREAM, top: 0, barStep: 0, mesh: false, cross: false },
+  pillars: { wallHeight: 0.5, wallWidth: 0.3, wall: GREY, top: 0, barStep: 0, mesh: false, cross: false },
 };
 
 function addMasonryFaces(
@@ -70,9 +78,11 @@ export function addFences(
   site: SiteIndex,
   getElevationAt: ElevationFn,
 ): void {
-  for (const { kind, color: hex, line } of fences) {
+  for (const { kind, color: hex, wall: wallHex, line } of fences) {
     const { wallHeight, wallWidth, wall, top, barStep, mesh, cross, strut } = LOOKS[kind];
     const plain = new THREE.Color(hex);
+    const base = wallHex === undefined ? wall : new THREE.Color(wallHex);
+    const isSolid = top === 0;
     for (let i = 0; i + 1 < line.length; i++) {
       const [ax, az] = line[i]!;
       const [bx, bz] = line[i + 1]!;
@@ -94,10 +104,16 @@ export function addFences(
           a.z + (b.z - a.z) * t,
         ];
         if (wallHeight > 0) {
-          const batch = kind === "blocks" ? concrete : plaster;
-          const tint = kind === "blocks" || kind === "masonry" ? color : wall;
+          const batch = kind === "blocks" || kind === "pillars" ? concrete : kind === "sheets" ? paint : plaster;
+          const tint = kind === "panels" ? PANELS[(i * 3 + step) % PANELS.length]! : kind === "sheets" ? SHEETS[(i * 3 + step) % SHEETS.length]! : isSolid ? color : base;
           addBeam(batch, point(0, wallHeight / 2 - 0.2), point(1, wallHeight / 2 - 0.2), wallWidth, wallHeight + 0.4, tint);
-          if (kind !== "blocks" && kind !== "masonry") {
+          if (kind === "panels" || kind === "pillars") {
+            const post = kind === "panels" ? PANEL_POST : PILLAR;
+            const ends = step + 1 === count ? [0, 1] : [0];
+            for (const end of ends) addBeam(batch, point(end, -0.4), point(end, post.height), post.size, post.size, kind === "panels" ? WHITE : color);
+          }
+          if (kind === "panels") addBeam(paint, point(0, wallHeight + 0.04), point(1, wallHeight + 0.04), wallWidth + 0.2, 0.08, PANEL_CAP);
+          if (!isSolid) {
             addBeam(batch, point(0, wallHeight + 0.03), point(1, wallHeight + 0.03), wallWidth + 0.08, 0.07, CAP);
           }
           if (kind === "masonry") addMasonryFaces(windows, concrete, point, wallWidth, wallHeight);

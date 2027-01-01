@@ -11,6 +11,12 @@ const FOUNDATION_DEPTH = 0.5;
 const FLOOR_ABOVE_GROUND = 0.03;
 const PROBE_STEP = 5;
 const DOOR_WALL_SHARE = 0.55;
+const UPHILL_WALL_SHARE = 0.35;
+const EASY_RISE = 1;
+const DOORSTEP = 0.34;
+const DEEPEST_FLOOR = 0.95;
+const STEEP_BLOCK = 1.4;
+const DOOR_OUT = 2;
 
 export interface Block {
   readonly ring: readonly ScenePoint[];
@@ -58,6 +64,33 @@ function levels(ring: readonly ScenePoint[], getElevationAt: ElevationFn): Pick<
   return { floorY: max + FLOOR_ABOVE_GROUND, bottomY: min - FOUNDATION_DEPTH };
 }
 
+function groundAtDoors(ring: readonly ScenePoint[], edge: number, shares: readonly number[], getElevationAt: ElevationFn): number {
+  const [a, b] = [ring[edge]!, ring[(edge + 1) % ring.length]!];
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  const [outX, outZ] = [((b.z - a.z) / length) * DOOR_OUT, ((a.x - b.x) / length) * DOOR_OUT];
+  return Math.min(...shares.map((share) => {
+    const { x, z } = mix(a, b, share);
+    return getElevationAt(x + outX, z + outZ);
+  }));
+}
+
+function settledLevels(ring: readonly ScenePoint[], edge: number, sections: number, getElevationAt: ElevationFn): Pick<Block, "floorY" | "bottomY"> {
+  const { floorY, bottomY } = levels(ring, getElevationAt);
+  if (edge < 0) return { floorY, bottomY };
+  const shares = Array.from({ length: sections }, (_, i) => (i + 0.5) / sections);
+  const wanted = groundAtDoors(ring, edge, shares, getElevationAt) + DOORSTEP;
+  return { floorY: Math.max(Math.min(floorY, wanted), floorY - DEEPEST_FLOOR), bottomY };
+}
+
+function easiestEdge(ring: readonly ScenePoint[], wanted: number, getElevationAt: ElevationFn): number {
+  const { floorY } = levels(ring, getElevationAt);
+  const riseAt = (edge: number): number => floorY - groundAtDoors(ring, edge, [0.5], getElevationAt);
+  if (wanted < 0 || riseAt(wanted) <= EASY_RISE) return wanted;
+  const lengths = ring.map((a, i) => Math.hypot(ring[(i + 1) % ring.length]!.x - a.x, ring[(i + 1) % ring.length]!.z - a.z));
+  const shortest = Math.max(...lengths) * UPHILL_WALL_SHARE;
+  return lengths.reduce((best, length, edge) => (length >= shortest && riseAt(edge) < riseAt(best) ? edge : best), wanted);
+}
+
 function doorEdge(ring: readonly ScenePoint[], cost: (point: ScenePoint) => number): number {
   const lengths = ring.map((a, i) => Math.hypot(ring[(i + 1) % ring.length]!.x - a.x, ring[(i + 1) % ring.length]!.z - a.z));
   const longest = Math.max(...lengths);
@@ -73,6 +106,14 @@ function doorEdge(ring: readonly ScenePoint[], cost: (point: ScenePoint) => numb
   return best;
 }
 
+function steepest(a: ScenePoint, b: ScenePoint, c: ScenePoint, d: ScenePoint, count: number, getElevationAt: ElevationFn): number {
+  return Math.max(...Array.from({ length: count }, (_, i) => {
+    const [from, to] = [i / count, (i + 1) / count];
+    const [min, max] = groundRange([mix(a, b, from), mix(a, b, to), mix(d, c, to), mix(d, c, from)], getElevationAt);
+    return max - min;
+  }));
+}
+
 export function toBlocks(
   { polygons, houseNumber, look }: BuildingData,
   { style }: BuildingSpec,
@@ -84,7 +125,8 @@ export function toBlocks(
     const ring = oriented(polygon.outer, 1);
     const holes = polygon.holes.map((hole) => oriented(hole, -1));
     if (ring.length !== 4 || (style.facade !== "sections" && style.facade !== "tower")) {
-      return [{ ring, holes, edges: null, sections: 1, entranceEdge: look ? (look.entranceEdge ?? doorEdge(ring, streetSideCost)) : -1, ...levels(ring, getElevationAt) }];
+      const edge = look ? (look.entranceEdge ?? easiestEdge(ring, doorEdge(ring, streetSideCost), getElevationAt)) : -1;
+      return [{ ring, holes, edges: null, sections: 1, entranceEdge: edge, ...settledLevels(ring, edge, 1, getElevationAt) }];
     }
     const sideOf = (i: number): number =>
       Math.hypot(ring[(i + 1) % 4]!.x - ring[i]!.x, ring[(i + 1) % 4]!.z - ring[i]!.z);
@@ -93,7 +135,9 @@ export function toBlocks(
       ScenePoint, ScenePoint, ScenePoint, ScenePoint,
     ];
     const total = Math.max(1, Math.round(sideOf(start) / SECTION_LENGTH));
-    const count = style.facade === "sections" ? Math.ceil(total / SECTIONS_PER_BLOCK) : 1;
+    const plain = style.facade === "sections" ? Math.ceil(total / SECTIONS_PER_BLOCK) : 1;
+    const isSteep = look !== undefined && style.facade === "sections" && steepest(a, b, c, d, plain, getElevationAt) > STEEP_BLOCK;
+    const count = isSteep ? total : plain;
     const [front, back] = [mix(a, b, 0.5), mix(c, d, 0.5)];
     const isFrontEntrance = yard
       ? (front.x - back.x) * yard.x + (front.z - back.z) * yard.z > 0
@@ -111,7 +155,7 @@ export function toBlocks(
         edges: ["main", i === count - 1 ? "end" : "joint", "main", i === 0 ? "end" : "joint"],
         sections: to - from,
         entranceEdge,
-        ...levels(part, getElevationAt),
+        ...(look ? settledLevels(part, entranceEdge, to - from, getElevationAt) : levels(part, getElevationAt)),
       };
     });
   });

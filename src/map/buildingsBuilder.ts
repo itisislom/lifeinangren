@@ -3,7 +3,7 @@ import type { BuildingData, RoadData, ScenePoint } from "../types";
 import { type Block, toBlocks } from "./buildings/blocks";
 import { type BuildingSpec, describeBuilding } from "./buildings/buildingStyles";
 import { Facade } from "./buildings/Facade";
-import { type FacadeContext, layoutPlain, layoutStreet, layoutTower } from "./buildings/facadeLayouts";
+import { type FacadeContext, layoutPlain, layoutStreet, layoutTower, PLINTH_OUT } from "./buildings/facadeLayouts";
 import { addRepairShop } from "./buildings/repairShop";
 import { layoutKindergarten } from "./buildings/kindergartenLayout";
 import { addRoof } from "./buildings/roofs";
@@ -19,7 +19,6 @@ const YARD_ROADS = new Set(["service", "living_street", "residential"]);
 const STREETS = new Set(["trunk", "secondary"]);
 const STREET_FRONT_DISTANCE = 60;
 const PLINTH_HEIGHT = 0.65;
-const PLINTH_OUT = 0.05;
 const SIDE_SALT = 5000;
 const TOWER_END = 20;
 

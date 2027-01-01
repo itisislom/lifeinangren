@@ -17,6 +17,8 @@ const WHITEWASH = new THREE.Color(0xd0ccc1);
 const CONCRETE = new THREE.Color(0xa8a398);
 const RUSTY = new THREE.Color(0x5b4438);
 const STEEL = new THREE.Color(0x6f7f7c);
+const GREEN = new THREE.Color(0x1f7560);
+const GAS_POST = new THREE.Color(0xb98a35);
 const BAND = new THREE.Color(0x4b443e);
 const BAND_LENGTH = 0.09;
 const GROUND = -0.3;
@@ -57,11 +59,13 @@ function addSupport(
   const { radius } = LOOKS[kind];
   const top = ground + stop.height - radius;
   const reach = supportReach(kind);
+  const thin = kind === "gas" ? 0.06 : 0.17;
+  const paintOf = kind === "heat" ? GREEN : kind === "gas" ? GAS_POST : null;
   const at = (shift: number, y: number): Vec3 => [stop.x + stop.shiftX * shift, y, stop.z + stop.shiftZ * shift];
   if (stop.height === PORTAL_HEIGHT) {
     for (const leg of supportLegs(kind, stop)) solids.addPost(leg, 0.08);
-    for (const shift of [-reach, reach]) addBeam(paint, at(shift, ground - 0.4), at(shift, top), 0.17, 0.17, RUSTY);
-    addBeam(paint, at(-reach - 0.1, top - 0.07), at(reach + 0.1, top - 0.07), 0.14, 0.14, RUSTY);
+    for (const shift of [-reach, reach]) addBeam(paint, at(shift, ground - 0.4), at(shift, top), thin, thin, paintOf ?? RUSTY);
+    addBeam(paint, at(-reach - 0.1, top - 0.07), at(reach + 0.1, top - 0.07), thin * 0.82, thin * 0.82, paintOf ?? RUSTY);
   } else if (kind === "main") {
     solids.addPost(stop, 0.25);
     addBeam(plaster, at(0, ground - 0.4), at(0, ground + 1.1), 0.44, 0.44, WHITEWASH, false);
@@ -69,8 +73,8 @@ function addSupport(
     addBeam(concrete, at(-reach, top - 0.1), at(reach, top - 0.1), 0.3, 0.2, CONCRETE);
   } else {
     solids.addPost(stop, 0.08);
-    addBeam(paint, at(0, ground - 0.4), at(0, top - 0.1), 0.17, 0.17, STEEL, false);
-    addBeam(paint, at(-reach, top - 0.05), at(reach, top - 0.05), 0.12, 0.12, STEEL);
+    addBeam(paint, at(0, ground - 0.4), at(0, top - thin * 0.6), thin, thin, paintOf ?? STEEL, false);
+    addBeam(paint, at(-reach, top - thin * 0.3), at(reach, top - thin * 0.3), thin * 0.7, thin * 0.7, paintOf ?? STEEL);
   }
 }
 
@@ -82,7 +86,7 @@ export function drawPipes(chunks: ChunkedBatches, paths: readonly PipePath[], si
   for (const { kind, stops, joints } of paths) {
     const { radius, spacing, sides, colors } = LOOKS[kind];
     const batchAt = (x: number, z: number) => (kind === "main" ? chunks.at(x, z).concrete : chunks.at(x, z).paint);
-    [-spacing / 2, spacing / 2].forEach((shift, tube) => {
+    (spacing === 0 ? [0] : [-spacing / 2, spacing / 2]).forEach((shift, tube) => {
       const at = (stop: PipeStop, height: number): Vec3 => [
         stop.x + stop.shiftX * shift,
         getElevationAt(stop.x, stop.z) + height,
@@ -105,7 +109,7 @@ export function drawPipes(chunks: ChunkedBatches, paths: readonly PipePath[], si
       });
       corners.push(...last!);
       sweepTube(batchAt, corners, radius, colors[tube]!, sides);
-      if (kind === "yard") return;
+      if (kind !== "main") return;
       for (let i = 0; i + 1 < stops.length; i++) {
         const a = stops[i]!;
         const b = stops[i + 1]!;
@@ -130,7 +134,7 @@ export function drawPipes(chunks: ChunkedBatches, paths: readonly PipePath[], si
       addSupport(chunks, kind, stop, getElevationAt(stop.x, stop.z), site.solids);
     });
     for (const [stop, joint] of [[stops[0]!, joints[0]], [stops.at(-1)!, joints[1]]] as const) {
-      if (!joint) addChamber(chunks, kind, stop, getElevationAt(stop.x, stop.z), site.solids);
+      if (!joint && kind !== "gas") addChamber(chunks, kind, stop, getElevationAt(stop.x, stop.z), site.solids);
     }
   }
 }

@@ -6,7 +6,7 @@ import type { FenceLine } from "../map/details/fenceLines";
 import { addFences } from "../map/details/fences";
 import { addKerbs } from "../map/details/kerbs";
 import { drawPipes } from "../map/details/pipes";
-import { addPlaygrounds } from "../map/details/playground";
+import { addPlaygrounds, addYardItems } from "../map/details/playground";
 import { AREA_LIFT, CHUNK_SIZE, PATH_LIFT, ROAD_LIFT } from "../map/mapConfig";
 import { roundRoadCorners } from "../map/roadCorners";
 import { drawRoadMarkings } from "../map/roadMarkings";
@@ -68,13 +68,14 @@ export function buildTile(key: string, regionKey: string, region: CityRegion, ge
     chunks,
     region.fences
       .filter(({ p }) => touches(around, p))
-      .map(({ k, c, p }): FenceLine => ({ kind: k, color: c ?? FENCE_COLORS[k] ?? GREY, line: toPoints(p).map(({ x, z }) => [x, z] as const) })),
+      .map(({ k, c, w, p }): FenceLine => ({ kind: k, color: c ?? FENCE_COLORS[k] ?? GREY, ...(w === undefined ? {} : { wall: w }), line: toPoints(p).map(({ x, z }) => [x, z] as const) })),
     site,
     getElevationAt,
   );
   addPrivateYards(chunks, lots, site, getElevationAt);
   addCityPoles(chunks, chunksOf(region.poles, POLE_FIELDS, isOwn), site, getElevationAt);
   drawPipes(chunks, (region.pipes ?? []).filter(({ stops }) => touches(around, flatten(stops))), site, getElevationAt);
+  addYardItems(chunks, (region.yardItems ?? []).filter(({ at }) => awayFrom(around, at.x, at.z) === 0), site, getElevationAt);
   const playgrounds = toPoints(region.playgrounds).filter(({ x, z }) => awayFrom(around, x, z) === 0);
   addPlaygrounds(chunks, playgrounds.map((center) => ({ ...center, seed: Math.abs(Math.round(center.x + center.z)) })), site, getElevationAt);
   addRails(chunks, rails.map(toPoints), getElevationAt);

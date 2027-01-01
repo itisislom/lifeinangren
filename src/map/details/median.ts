@@ -116,12 +116,6 @@ export function addMedians(
       const half = PLINTH.size / 2;
       site.solids.addRing([point(along - half, -half), point(along + half, -half), point(along + half, half), point(along - half, half)]);
     }
-    const levels = 6;
-    for (let i = 0; i < count; i += levels) {
-      const [a, b] = [i * piece, Math.min(count, i + levels) * piece];
-      const ring = [point(a, -width / 2), point(b, -width / 2), point(b, width / 2), point(a, width / 2)];
-      const middle = point((a + b) / 2, 0);
-      site.solids.addPlatform(ring, getElevationAt(middle.x, middle.z) + LIFT);
-    }
+    site.solids.addPlatform(medianRing(median), LIFT, true);
   }
 }

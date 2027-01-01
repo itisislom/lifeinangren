@@ -99,6 +99,23 @@ const SECTION_LOOKS: ReadonlyArray<Partial<HousePalette>> = [
   { ...CONCRETE, yard: 0xbdb39c, accent: "panels", accentColor: TEAL, door: "teal" },
   { ...PALE, wall: 0xd2cbb8, stair: 0xa3bccb, brick: 0.45 },
   { ...ORANGE, wall: 0xd2a683, yard: 0xd4a983, stair: WHITE, accent: "dots" },
+  { ...PALE, wall: 0xd6d4cc, yard: 0xd2d0c8, stair: 0xe3cc78, plinth: 0xb9b7b0, brick: 0.1 },
+  { wall: 0xb7cfc6, yard: 0xb7cfc6, strip: 0x8fa9a0, stair: 0xdcdcd4, plinth: 0xa9bdb6, brick: 0.25, door: "blue" },
+  { wall: 0xdda552, yard: 0xdca650, strip: 0xc98f3f, stair: 0xe2e0d8, plinth: 0xb98848, brick: 0.05, door: "blue" },
+  { wall: 0xcfb28f, yard: 0xb58061, strip: 0xc9a988, stair: 0xc4b09a, plinth: 0xb07f72, brick: 0.4 },
+  { ...CONCRETE, yard: 0xc1805c, stair: 0xb5b2a8, brick: 0.45, door: "blue" },
+  { ...CONCRETE, wall: 0xc7845f, yard: 0xbdb39c, brick: 0.35, door: "teal" },
+  { wall: 0xc0b7a4, yard: 0xc39a82, strip: 0x9a8b7c, stair: 0xb9b2a4, plinth: 0x7d766b, brick: 0.5 },
+  { wall: 0xcdbb9b, yard: 0xc9b897, strip: 0xb9a888, stair: 0xd5c8ae, plinth: 0x3a3735, brick: 0.1 },
+  { wall: 0xd99a72, yard: 0xd49468, strip: 0xa35a48, stair: 0xddc6a8, plinth: 0x9b8f82, brick: 0.2 },
+  { wall: 0xc4ccd0, yard: 0xbd9a80, strip: 0xd5d2c8, stair: 0xa9c3cf, plinth: 0x6a2f33, brick: 0.6, door: "blue" },
+  { wall: 0xb9b5ab, yard: 0xcfa189, strip: 0xd9d4c8, stair: 0xd9d4c8, plinth: 0xb98c84, accent: "panels", accentColor: 0x6d2c40, brick: 0.45, door: "blue" },
+  { wall: 0xa88a78, yard: 0xcdbdb2, stair: 0xd8d4ca, accent: "panels", accentColor: 0xc9674a, brick: 0.3, door: "blue" },
+  { wall: 0xb8b0a0, yard: 0xc9c6bd, strip: 0x9c9285, stair: 0xbcb7ab, brick: 0.3 },
+  { ...CONCRETE, wall: 0xb0a898, yard: 0xb9b2a4, brick: 0.3 },
+  { wall: 0xd8cda4, yard: 0xd3c79d, strip: 0xb6ab86, stair: 0xd9d2b6, plinth: 0x8a857a },
+  { ...CONCRETE, wall: 0xc6c5bf, yard: 0xc6c5bf, strip: 0x8f8d88, stair: 0xd5c795, plinth: 0xaeaca5 },
+  { wall: 0xc4a684, yard: 0xc09f79, strip: 0x8e6d55, stair: 0xd0bea0, plinth: MAROON, brick: 0.3 },
 ];
 const PLAIN_WALLS = [0xd3cbb6, 0xc9c4b8, 0xd8cfae, 0xc8a98a, 0xb9b6ac, 0xd9d3c4, 0xbfc7c4, 0xcdb48c, 0xb98f78, 0xdedacd];
 

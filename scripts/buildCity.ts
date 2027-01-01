@@ -11,6 +11,7 @@ import { CollisionWorld } from "../src/map/CollisionWorld";
 import { garageRing } from "../src/map/details/garages";
 import type { GarageRow, StoneBlock, TrashCorner, TrashStation } from "../src/map/details/layout";
 import { type PipePath, planPipes } from "../src/map/details/pipePath";
+import type { YardItem } from "../src/map/details/playground";
 import { POLE_STEP, ROADSIDE } from "../src/map/details/poles";
 import { type Entrance, entranceLane } from "../src/map/entranceLanes";
 import { HeightField } from "../src/map/heightField";
@@ -149,6 +150,21 @@ const pathSpace = new LineSpace();
 const roads: CityLine[] = [];
 const paths: CityLine[] = [];
 const roadPoints = new Map<CityLine, ScenePoint[]>();
+
+function layWay(id: string, highway: string, width: number, way: readonly ScenePoint[]): void {
+  const isRoad = Object.hasOwn(CITY_WIDTHS, highway);
+  outsideHome(way).forEach((exact, index) => {
+    const points = exact.map(({ x, z }) => ({ x: decimal(x), z: decimal(z) })).filter((p, i, all) => i === 0 || p.x !== all[i - 1]!.x || p.z !== all[i - 1]!.z);
+    if (points.length < 2) return;
+    const isCut = [points[0]!, points.at(-1)!].some((end) => isInside(end, HOME_JOINT));
+    const line = { i: `${id}${index ? `/${index + 1}` : ""}`, h: isCut && highway === "service" ? "joined" : highway, w: width, p: flat(points) };
+    (isRoad ? roads : paths).push(line);
+    roadPoints.set(line, points);
+    lineSpace.add(points, width / 2, isRoad ? line : null);
+    if (!isRoad) pathSpace.add(points, width / 2);
+  });
+}
+
 for (const element of main) {
   const highway = element.tags?.highway;
   if (!highway || element.type !== "way" || (element.geometry?.length ?? 0) < 2) continue;
@@ -156,17 +172,9 @@ for (const element of main) {
   if (!isRoad && !Object.hasOwn(PATH_WIDTHS, highway)) continue;
   const lanes = Number(element.tags?.lanes);
   const width = isRoad ? (lanes > 0 ? lanes * 3.5 : CITY_WIDTHS[highway]!) : PATH_WIDTHS[highway]!;
-  outsideHome(quarter.roads[`way/${element.id}`] ?? toScene(element.geometry!)).forEach((exact, index) => {
-    const points = exact.map(({ x, z }) => ({ x: decimal(x), z: decimal(z) })).filter((p, i, all) => i === 0 || p.x !== all[i - 1]!.x || p.z !== all[i - 1]!.z);
-    if (points.length < 2) return;
-    const isCut = [points[0]!, points.at(-1)!].some((end) => isInside(end, HOME_JOINT));
-    const line = { i: `way/${element.id}${index ? `/${index + 1}` : ""}`, h: isCut && highway === "service" ? "joined" : highway, w: width, p: flat(points) };
-    (isRoad ? roads : paths).push(line);
-    roadPoints.set(line, points);
-    lineSpace.add(points, width / 2, isRoad ? line : null);
-    if (!isRoad) pathSpace.add(points, width / 2);
-  });
+  layWay(`way/${element.id}`, highway, width, quarter.roads[`way/${element.id}`] ?? toScene(element.geometry!));
 }
+for (const { id, highway, width, line } of quarter.streets) layWay(id, highway, width, line);
 lineSpace.add([...HOME_ROADS, HOME_ROADS[0]!], 0);
 
 const rails = tagged("railway").filter((e) => e.tags!.service !== "yard" || e.id % 2 === 0).flatMap((e) => outsideHome(toScene(e.geometry!)));
@@ -473,7 +481,7 @@ interface PoleSpot extends ScenePoint {
 }
 const poles: Array<{ readonly at: PoleSpot; readonly next: PoleSpot | null }> = [];
 for (const road of roads) {
-  if (!LIT.has(road.h)) continue;
+  if (!LIT.has(road.h) && !road.i.startsWith("drawn/51a-yard")) continue;
   const points = roadPoints.get(road)!;
   const total = points.slice(1).reduce((sum, b, i) => sum + Math.hypot(b.x - points[i]!.x, b.z - points[i]!.z), 0);
   if (total < MIN_LIT_LENGTH) continue;
@@ -517,6 +525,7 @@ for (const { center, facade } of buildings) {
   }
 }
 
+for (const { at } of quarter.yardItems) treeSpace.add(at, 2.6);
 for (const at of quarter.playgrounds) {
   playSpace.add(at, 48);
   playgrounds.push(at);
@@ -628,6 +637,17 @@ for (let i = 0; i < quarter.trees.length; i += TREE_FIELDS) {
   if (trees.length === before && kind !== 3) plant(at, 1, 0.7 + size * 0.5, 1.7);
   if (kind === 3) plant(at, 3, 0.9 + size * 0.8, 1);
 }
+const HEDGE_STEP = 0.8;
+for (const line of quarter.hedges) {
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i]!, line[i + 1]!];
+    const count = Math.round(Math.hypot(b.x - a.x, b.z - a.z) / HEDGE_STEP);
+    for (let k = 0; k <= count; k++) {
+      const at = { x: a.x + ((b.x - a.x) * k) / count, z: a.z + ((b.z - a.z) * k) / count };
+      if (lineSpace.gap(at, 3) > 0.9 && buildingSpace.gap(at, 3) > 1) trees.push({ at, kind: 3, scale: 0.8 });
+    }
+  }
+}
 const GATE = 2.2;
 const FENCE_STEP = 1;
 
@@ -669,14 +689,14 @@ const fences: CityFence[] = [
   ...[...ringsOf("landuse", "industrial")].map((ring): [CityFence["k"], ScenePoint[]] => ["blocks", [...ring, ring[0]!]]),
   ...tagged("barrier", "wall", "fence", "yes").map((e): [CityFence["k"], ScenePoint[]] => [e.tags!.barrier === "wall" ? "blocks" : "bars", toScene(e.geometry!)]),
 ].filter(([, line]) => !line.some(isHome)).flatMap(([k, line]) => withGates(line, isRing(line)).map((piece): CityFence => ({ k, p: flat(piece) })));
-for (const { kind, color, line } of quarter.fences) {
-  for (const piece of withGates(line, isRing(line), true)) fences.push({ k: kind, c: color, p: flat(piece) });
+for (const { kind, color, wall, line } of quarter.fences) {
+  for (const piece of withGates(line, isRing(line), true)) fences.push({ k: kind, c: color, ...(wall === undefined ? {} : { w: wall }), p: flat(piece) });
 }
 
 interface Draft {
   roads: CityLine[]; paths: CityLine[]; buildings: CityBuilding[]; lots: number[]; poles: number[]; trees: number[]; water: number[][];
   streams: CityLine[]; rails: number[][]; pitches: number[][]; playgrounds: number[]; fences: CityFence[];
-  garages?: GarageRow[]; sheds?: Shed[]; pipes?: PipePath[]; footings?: StoneBlock[]; trashStations?: TrashStation[]; trashCorners?: TrashCorner[];
+  garages?: GarageRow[]; sheds?: Shed[]; pipes?: PipePath[]; footings?: StoneBlock[]; yardItems?: YardItem[]; trashStations?: TrashStation[]; trashCorners?: TrashCorner[];
 }
 const regions = new Map<string, Draft>();
 function regionAt(col: number, row: number): Draft {
@@ -725,6 +745,7 @@ const ends = (...line: readonly ScenePoint[]): number[] => line.flatMap(({ x, z 
 for (const row of quarter.garages) touch([...row.from, ...row.to], REGION_MARGIN, (r) => (r.garages ??= []).push(row));
 for (const shed of quarter.sheds) touch(ends(shed.at), REGION_MARGIN, (r) => (r.sheds ??= []).push(shed));
 for (const footing of quarter.footings) touch(ends(footing.from, footing.to), REGION_MARGIN, (r) => (r.footings ??= []).push(footing));
+for (const item of quarter.yardItems) touch(ends(item.at), REGION_MARGIN, (r) => (r.yardItems ??= []).push(item));
 for (const station of quarter.trashStations) touch(ends(station.left, station.right), REGION_MARGIN, (r) => (r.trashStations ??= []).push(station));
 for (const corner of quarter.trashCorners) touch(ends(corner.from, corner.to), REGION_MARGIN, (r) => (r.trashCorners ??= []).push(corner));
 for (const ring of quarter.paved) touch(flat(ring), 5, (r) => r.pitches.push(flat(ring)));

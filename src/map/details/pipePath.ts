@@ -23,7 +23,7 @@ export interface PipeJoint extends ScenePoint {
   readonly dirZ: number;
 }
 
-export const PIPE_HEIGHTS: Readonly<Record<PipeKind, number>> = { main: 2.5, yard: 2.85 };
+export const PIPE_HEIGHTS: Readonly<Record<PipeKind, number>> = { main: 2.5, yard: 2.85, heat: 1.75, gas: 2.35 };
 export const PORTAL_HEIGHT = 5;
 
 const STEP = 6;
@@ -122,7 +122,7 @@ function findJoint(stop: PipeStop, next: PipeStop, own: PlannedPipe, all: readon
   let best: PipeJoint | null = null;
   let reach = JOIN_REACH;
   for (const pipe of all) {
-    if (pipe === own || (own.kind === "main" && pipe.kind === "yard")) continue;
+    if (pipe === own || (own.kind === "main" && pipe.kind === "yard") || (own.kind === "gas") !== (pipe.kind === "gas")) continue;
     for (let i = 0; i + 1 < pipe.stops.length; i++) {
       const a = pipe.stops[i]!;
       const b = pipe.stops[i + 1]!;

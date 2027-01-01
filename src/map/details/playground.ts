@@ -251,3 +251,48 @@ export function addSwings(
     });
   }
 }
+
+export interface YardItem {
+  readonly kind: "gazebo" | "elephant" | "swing" | "slide" | "bench" | "ladder";
+  readonly at: ScenePoint;
+  readonly angle: number;
+  readonly color: number;
+  readonly second?: number;
+}
+
+function addElephant(kit: Kit, body: THREE.Color, trim: THREE.Color): void {
+  for (const u of [-0.9, 0.45]) for (const v of [-0.42, 0.42]) kit.plank([u, -0.25, v], [u, 1, v], 0.3, 0.2, body);
+  for (const v of [-0.42, 0.42]) {
+    kit.plank([-1.3, 1.25, v], [0.8, 1.45, v], 0.08, 0.95, body);
+    kit.plank([-1.1, 1.78, v], [0.7, 1.98, v], 0.1, 0.16, trim);
+    kit.plank([0.75, 1.5, v], [1.35, 1.25, v], 0.08, 0.6, body);
+    kit.plank([1.3, 1.25, v], [2.75, 0.3, v], 0.08, 0.34, trim);
+  }
+  kit.plank([-1.3, 1.1, 0], [0.8, 1.25, 0], 0.84, 0.08, body);
+  kit.plank([0.75, 1.25, 0], [2.7, 0.14, 0], 0.76, 0.06, STEEL);
+  for (let i = 0; i < 4; i++) kit.pipe([-1.9 + i * 0.16, 0.18 + i * 0.3, -0.34], [-1.9 + i * 0.16, 0.18 + i * 0.3, 0.34], STEEL);
+  for (const v of [-0.34, 0.34]) kit.pipe([-2.05, -0.2, v], [-1.3, 1.25, v], trim);
+}
+
+function addLadder(kit: Kit, frame: THREE.Color, rungs: THREE.Color): void {
+  for (const u of [-1.5, 1.5]) for (const v of [-0.4, 0.4]) kit.pipe([u, -0.3, v], [u, 2.1, v], frame, 0.045);
+  for (const v of [-0.4, 0.4]) kit.pipe([-1.5, 2.1, v], [1.5, 2.1, v], frame, 0.045);
+  for (let i = 0; i <= 7; i++) kit.pipe([-1.5 + (i * 3) / 7, 2.1, -0.4], [-1.5 + (i * 3) / 7, 2.1, 0.4], rungs, 0.03);
+  for (const y of [0.5, 1, 1.5]) kit.pipe([-1.5, y, -0.4], [-1.5, y, 0.4], rungs, 0.03);
+}
+
+const ITEM_REACH: Readonly<Record<YardItem["kind"], number>> = { gazebo: 2.4, elephant: 2, swing: 1.8, slide: 2.2, bench: 1, ladder: 1.6 };
+
+export function addYardItems(chunks: ChunkedBatches, items: readonly YardItem[], site: SiteIndex, getElevationAt: ElevationFn): void {
+  for (const { kind, at, angle, color, second } of items) {
+    const [main, other] = [new THREE.Color(color), new THREE.Color(second ?? color)];
+    const kit = new Kit(chunks.at(at.x, at.z), at, angle, site.solids, getElevationAt);
+    site.addSpot(at, ITEM_REACH[kind]);
+    if (kind === "gazebo") addGazebo(kit, main, other);
+    else if (kind === "elephant") addElephant(kit, main, other);
+    else if (kind === "swing") addSwing(kit, { legs: [main, main], beam: other, seats: [WOOD, WOOD] });
+    else if (kind === "slide") addSlide(kit, main, other);
+    else if (kind === "ladder") addLadder(kit, main, other);
+    else addBench(kit, 0, 0, main);
+  }
+}

@@ -158,6 +158,25 @@ export function layoutTower(context: FacadeContext, facade: Facade, hasEntrance:
   }
 }
 
+const BASEMENT_SILL = 0.7;
+export const PLINTH_OUT = 0.05;
+
+function addBasementWindows({ batches, spec, getElevationAt }: FacadeContext, facade: Facade, columns: number, storey: number, salt: number): void {
+  const step = facade.length / columns;
+  const plinth = facade.shifted(PLINTH_OUT);
+  for (let column = 0; column < columns; column++) {
+    const u = (column + 0.5) * step;
+    const ground = Math.max(...[-1, 0, 1].map((side) => {
+      const { x, z } = facade.ground(u + side, 0.4);
+      return getElevationAt(x, z) - facade.baseY;
+    }));
+    for (let floor = 1; 1.15 - floor * storey > ground + BASEMENT_SILL; floor++) {
+      const cell = pickCell([0, 1, 2], spec.seed, salt + 900 + floor * 40 + column);
+      addWindow(batches, plinth, u, 1.15 - floor * storey, 1.9, 1.6, cell, spec.style.trim);
+    }
+  }
+}
+
 export function layoutPlain(context: FacadeContext, facade: Facade, salt: number, hasDoor = false): void {
   const { batches, spec, block } = context;
   if (facade.length < 4) return;
@@ -165,6 +184,7 @@ export function layoutPlain(context: FacadeContext, facade: Facade, salt: number
   const storey = (spec.height - 0.4) / floors;
   const columns = Math.floor(facade.length / 3);
   const step = facade.length / columns;
+  if (floors > 1) addBasementWindows(context, facade, columns, storey, salt);
   for (let floor = 0; floor < floors; floor++) {
     for (let column = 0; column < columns; column++) {
       if (hasDoor && floor === 0 && column === Math.floor(columns / 2)) {

@@ -1,7 +1,7 @@
 import { street } from "../streetGrid";
 import type { Line } from "./layout";
 
-export type PipeKind = "main" | "yard";
+export type PipeKind = "main" | "yard" | "heat" | "gas";
 
 export interface PipeRoute {
   readonly kind: PipeKind;
