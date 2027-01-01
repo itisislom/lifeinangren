@@ -11,7 +11,9 @@ import { MapManager } from "./map/MapManager";
 import { FlyController } from "./player/FlyController";
 import { HeadBob, type HeadSway } from "./player/HeadBob";
 import { WalkController } from "./player/WalkController";
+import { GameCache } from "./offline/GameCache";
 import { CoordinatePanel } from "./ui/CoordinatePanel";
+import { LoadingScreen, showUpdateNotice } from "./ui/LoadingScreen";
 
 const DRIVER_LOOK: LookLimits = {
   yaw: 2.5,
@@ -132,4 +134,12 @@ function showError(error: unknown): void {
   document.body.append(message);
 }
 
-start().catch(showError);
+async function run(): Promise<void> {
+  const loading = new LoadingScreen(document.body);
+  const cache = await GameCache.prepare((loaded, total) => loading.show(loaded, total));
+  loading.hide();
+  await start();
+  cache?.watch(() => showUpdateNotice(document.body));
+}
+
+run().catch(showError);

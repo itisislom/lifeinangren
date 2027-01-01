@@ -25,6 +25,34 @@
         font: 600 16px/1.45 Consolas, monospace;
         pointer-events: none;
       }
+      .loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 12px;
+        background: #14181c;
+        color: #e8e6df;
+        font: 18px/1.4 system-ui, sans-serif;
+        text-align: center;
+      }
+      .loading p {
+        margin: 0;
+      }
+      .loading progress {
+        width: min(420px, 80vw);
+      }
+      .notice {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        margin: 0;
+        padding: 10px 16px;
+        background: rgb(0 0 0 / 65%);
+        color: #fff;
+        font: 16px/1.4 system-ui, sans-serif;
+        pointer-events: none;
+      }
       .error {
         position: fixed;
         inset: 0;
